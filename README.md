@@ -25,7 +25,7 @@ Installing:
 - first checks that Kalico has the `z_reference` option and Klippy's Python has numpy, and stops without changing anything if not,
 - downloads the package into the plugin's data folder (`/usr/data/opencreator/plugins/.data/cartographer/site`); Klippy's own Python is not changed,
 - **turns the stock probe off** by commenting out the `[probe]` section in `printer.probe.cfg`. Each line gets `#cartographer# ` in front, so you can see what was changed. Kalico won't start with both probes,
-- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, `[stepper_z] homing_retract_dist: 0`, `[bed_mesh] zero_reference_position: 130, 130` (the bed centre, where `G28 Z` homes; Cartographer requires one) and `mesh_max: 246, 250`, and `[creator5_toolchanger] z_reference: t0`. It also makes Cartographer's touch and scan calibration commands refuse to run unless T0 is on the carriage,
+- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, `[stepper_z] homing_retract_dist: 0`, `[bed_mesh] zero_reference_position: 130, 130` (the bed centre, where `G28 Z` homes; Cartographer requires one) and `mesh_max: 244.5, 250`, and `[creator5_toolchanger] z_reference: t0`. It also makes Cartographer's touch and scan calibration commands refuse to run unless T0 is on the carriage,
 - starts the `serial-link` service, which keeps `/dev/cartographer` linked to the probe's port. The printer has no `/dev/serial/by-id`, and the port's number depends on what else is plugged in. The service checks every 2 seconds for a `ttyACM` port whose USB manufacturer is `Cartographer`, and removes the link while the probe is unplugged. It never replaces a file at `/dev/cartographer` that isn't a symlink. `oc-plugin logs cartographer serial-link` shows what it did.
 
 If you calibrated the stock probe with `SAVE_CONFIG`, `printer.cfg` has a `#*# [probe]` section at the bottom. Delete those `#*#` lines: they would bring `[probe]` back. The install warns about that, and about a `[probe]` section in any other config file next to `printer.cfg`.
@@ -67,8 +67,11 @@ First-time setup, in this order:
 7. `SAVE_CONFIG` saves both models and restarts Klipper. The heater goes off.
 8. `G28` docks T0 and homes everything, Z by scan.
 9. Back up the tool offsets made with the stock pin, once, before the first calibration with this plugin: `[ -e /usr/data/extruder.json.stock-pin ] || cp /usr/data/firmwareRes/config/extruder.json /usr/data/extruder.json.stock-pin`
-10. Remove the build plate, then `C5_CALIBRATE_ALL_OFFSETS BUILDPLATE_REMOVED=1`. With `z_reference: t0` each tool's Z offset is measured from T0's height on the levelboard.
-11. Put the build plate back, then `BED_MESH_CALIBRATE`.
+10. `C5_LIST_BABYSTEP`. Saved per-tool babysteps carry over, and T0's becomes its whole Z offset. If T0's is noticeably negative, clear it with `C5_CLEAR_BABYSTEP` first.
+11. Remove the build plate, then `C5_CALIBRATE_ALL_OFFSETS BUILDPLATE_REMOVED=1`. With `z_reference: t0` each tool's Z offset is measured from T0's height on the levelboard.
+12. Put the build plate back, then `BED_MESH_CALIBRATE`.
+
+After any later touch or scan recalibration, Z=0 can move: run `C5_CALIBRATE_ALL_OFFSETS` again, not a single tool, so every tool is measured in the same frame.
 
 ## Going back to the stock pin
 
