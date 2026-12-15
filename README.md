@@ -25,7 +25,7 @@ Installing:
 - first checks that Kalico has the `z_reference` option and Klippy's Python has numpy, and stops without changing anything if not,
 - downloads the package into the plugin's data folder (`/usr/data/opencreator/plugins/.data/cartographer/site`); Klippy's own Python is not changed,
 - **turns the stock probe off** by commenting out the `[probe]` section in `printer.probe.cfg`. Each line gets `#cartographer# ` in front, so you can see what was changed. Kalico won't start with both probes,
-- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, `[stepper_z] homing_retract_dist: 0`, `[bed_mesh] zero_reference_position: 130, 130` (the bed centre, where `G28 Z` homes; Cartographer requires one) and `mesh_max: 244.5, 250`, and `[creator5_toolchanger] z_reference: t0`. It also makes Cartographer's touch and scan calibration commands refuse to run unless T0 is on the carriage,
+- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, `[stepper_z] homing_retract_dist: 0`, `[bed_mesh] zero_reference_position: 130, 130` (the bed centre, where `G28 Z` homes; Cartographer requires one) and `mesh_max: 245.6, 250`, and `[creator5_toolchanger] z_reference: t0`. It also makes Cartographer's touch and scan calibration commands refuse to run unless T0 is on the carriage,
 - starts the `serial-link` service, which keeps `/dev/cartographer` linked to the probe's port. The printer has no `/dev/serial/by-id`, and the port's number depends on what else is plugged in. The service checks every 2 seconds for a `ttyACM` port whose USB manufacturer is `Cartographer`, and removes the link while the probe is unplugged. It never replaces a file at `/dev/cartographer` that isn't a symlink. `oc-plugin logs cartographer serial-link` shows what it did.
 
 If you calibrated the stock probe with `SAVE_CONFIG`, `printer.cfg` has a `#*# [probe]` section at the bottom. Delete those `#*#` lines: they would bring `[probe]` back. The install warns about that, and about a `[probe]` section in any other config file next to `printer.cfg`.
@@ -34,7 +34,7 @@ If you calibrated the stock probe with `SAVE_CONFIG`, `printer.cfg` has a `#*# [
 
 ## Probe offsets
 
-`x_offset: -16.9` and `y_offset: 0` come from the CAD of the mount: the coil is 16.9 mm left of T0's nozzle. Check them on your printer before meshing:
+`x_offset: -15.9` and `y_offset: 0` come from the CAD of the mount: the coil is 15.9 mm left of T0's nozzle. Check them on your printer before meshing:
 
 1. Pick up T0, put a small mark on the bed (tape and a fine pen) under the nozzle, and note the position: X1, Y1.
 2. Jog until the centre of Cartographer's board is over the mark, and note the position: X2, Y2.
