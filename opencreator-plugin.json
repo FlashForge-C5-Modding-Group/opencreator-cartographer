@@ -1,0 +1,19 @@
+{
+  "id": "cartographer",
+  "name": "Cartographer probe",
+  "version": "0.1.0",
+  "description": "Cartographer V4 USB eddy probe as the printer's Z probe, in place of the stock carriage probe.",
+  "author": "OpenCreator",
+  "klippy_extras": ["klippy/cartographer.py"],
+  "klipper_config": "config/cartographer.cfg",
+  "startup": [
+    { "name": "serial-link", "exec": "bin/serial-link.sh", "type": "service" }
+  ],
+  "scripts": {
+    "install": "bin/install.sh",
+    "update": "bin/install.sh",
+    "uninstall": "bin/uninstall.sh"
+  },
+  "restart": ["klipper"],
+  "requires": { "modes": ["soc"], "memory_mb": 512 }
+}
