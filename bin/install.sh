@@ -25,6 +25,20 @@ fail() {
 }
 
 [ -x "$python" ] || fail "no Klippy Python at $python"
+
+# Checked before anything is downloaded or changed: Klipper wouldn't start
+# with the plugin's config on a Kalico without z_reference, and Cartographer
+# doesn't load without numpy
+toolchanger="$OC_KLIPPER_DIR/klippy/extras/creator5_toolchanger.py"
+grep -q z_reference "$toolchanger" 2>/dev/null ||
+    fail "this Kalico ($OC_KLIPPER_DIR) has no [creator5_toolchanger] z_reference option; update OpenCreator first"
+"$python" -c 'import numpy' 2>/dev/null || fail "Klippy's Python ($python) has no numpy, which Cartographer needs"
+for cfg in "$OC_CONFIG_DIR"/*.cfg; do
+    [ "${cfg##*/}" = printer.probe.cfg ] && continue
+    grep -q '^\[probe\]' "$cfg" 2>/dev/null &&
+        echo "warning: ${cfg##*/} has a [probe] section too; comment it out or Klipper won't start"
+done
+
 mkdir -p "$OC_PLUGIN_DATA" || fail "can't create $OC_PLUGIN_DATA"
 
 # A swap cut short by a power cut left the old package aside: put it back
@@ -59,7 +73,7 @@ rm -rf "$site.new"
 got=$("$python" -c '
 import sys
 sys.path.insert(0, sys.argv[1])
-import typing_extensions, cartographer
+import numpy, typing_extensions, cartographer
 print(cartographer.__version__)
 ' "$site.new") || { rm -rf "$site.new"; fail "the installed package doesn't import"; }
 [ "$got" = "$VERSION" ] || { rm -rf "$site.new"; fail "installed version is $got, expected $VERSION"; }

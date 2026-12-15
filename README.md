@@ -22,12 +22,13 @@ or from a copy on the printer: `oc-plugin install /usr/data/opencreator-cartogra
 
 Installing:
 
+- first checks that Kalico has the `z_reference` option and Klippy's Python has numpy, and stops without changing anything if not,
 - downloads the package into the plugin's data folder (`/usr/data/opencreator/plugins/.data/cartographer/site`); Klippy's own Python is not changed,
 - **turns the stock probe off** by commenting out the `[probe]` section in `printer.probe.cfg`. Each line gets `#cartographer# ` in front, so you can see what was changed. Kalico won't start with both probes,
-- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, `[stepper_z] homing_retract_dist: 0`, `[bed_mesh] zero_reference_position: 130, 130` (the bed centre, where `G28 Z` homes; Cartographer requires one) and `[creator5_toolchanger] z_reference: t0`,
+- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, `[stepper_z] homing_retract_dist: 0`, `[bed_mesh] zero_reference_position: 130, 130` (the bed centre, where `G28 Z` homes; Cartographer requires one) and `mesh_max: 246, 250`, and `[creator5_toolchanger] z_reference: t0`. It also makes Cartographer's touch and scan calibration commands refuse to run unless T0 is on the carriage,
 - starts the `serial-link` service, which keeps `/dev/cartographer` linked to the probe's port. The printer has no `/dev/serial/by-id`, and the port's number depends on what else is plugged in. The service checks every 2 seconds for a `ttyACM` port whose USB manufacturer is `Cartographer`, and removes the link while the probe is unplugged. It never replaces a file at `/dev/cartographer` that isn't a symlink. `oc-plugin logs cartographer serial-link` shows what it did.
 
-If you calibrated the stock probe with `SAVE_CONFIG`, `printer.cfg` has a `#*# [probe]` section at the bottom. Delete those `#*#` lines: they would bring `[probe]` back. The install says so if it finds one.
+If you calibrated the stock probe with `SAVE_CONFIG`, `printer.cfg` has a `#*# [probe]` section at the bottom. Delete those `#*#` lines: they would bring `[probe]` back. The install warns about that, and about a `[probe]` section in any other config file next to `printer.cfg`.
 
 `oc-plugin update cartographer` runs the install again when there's a new version of the plugin. To reinstall the package by hand, run `sh /usr/data/opencreator/plugins/cartographer/bin/install.sh` and restart Klipper. Klipper says the same if the package is missing.
 
@@ -51,14 +52,29 @@ The plugin's config reads that file last, so it can change any of its settings, 
 
 ## Calibration
 
-In this order, with T0 picked up (`AFC_SELECT_TOOL TOOL=extruder`), its nozzle clean and below 150 C:
+The touch commands press T0's nozzle onto the bed. Before you start, clean T0's nozzle (no filament on the tip). Touch at 120 C: OpenCreator's per-tool Z temperature correction measures from 120 C, and Cartographer won't touch above 150 C. The first time, keep a hand on the power switch.
 
-1. Scan calibration: `G28 X Y`, `CARTOGRAPHER_SCAN_CALIBRATE`, lower the nozzle to paper height with `TESTZ Z=-0.01`, `ACCEPT`, `SAVE_CONFIG`.
-2. Touch calibration: `G28`, `CARTOGRAPHER_TOUCH_CALIBRATE`, `SAVE_CONFIG`. Keep a hand on the power switch the first time. This sets Z=0 for T0.
-3. Tool offsets: `C5_CALIBRATE_ALL_OFFSETS`, as usual. With `z_reference: t0` each tool's Z offset is measured from T0's height on the levelboard.
-4. Bed mesh: `BED_MESH_CALIBRATE`.
+Don't start with `G28`: it docks the tool before homing Z, and touch calibration needs T0 on the carriage. The plugin refuses the touch and scan calibration commands without T0.
 
-Set the mesh area (`mesh_min`, `mesh_max` in `[bed_mesh]`) once the offsets are checked: OpenCreator's 0,0 to 250,250 is where the probe goes, not the nozzle.
+First-time setup, in this order:
+
+1. `G28 X Y`
+2. `AFC_SELECT_TOOL TOOL=extruder` picks up T0.
+3. `SET_HEATER_TEMPERATURE HEATER=extruder TARGET=120`, then `TEMPERATURE_WAIT SENSOR=extruder MINIMUM=119 MAXIMUM=121`.
+4. `CARTOGRAPHER_TOUCH_CALIBRATE` finds the touch threshold. Watch that the nozzle reaches the bed.
+5. `CARTOGRAPHER_TOUCH_HOME` homes Z by touching at the bed centre. This sets Z=0 for T0.
+6. `CARTOGRAPHER_SCAN_CALIBRATE METHOD=touch` makes the scan model from that touch, with no paper test.
+7. `SAVE_CONFIG` saves both models and restarts Klipper. The heater goes off.
+8. `G28` docks T0 and homes everything, Z by scan.
+9. Back up the tool offsets made with the stock pin, once, before the first calibration with this plugin: `[ -e /usr/data/extruder.json.stock-pin ] || cp /usr/data/firmwareRes/config/extruder.json /usr/data/extruder.json.stock-pin`
+10. Remove the build plate, then `C5_CALIBRATE_ALL_OFFSETS BUILDPLATE_REMOVED=1`. With `z_reference: t0` each tool's Z offset is measured from T0's height on the levelboard.
+11. Put the build plate back, then `BED_MESH_CALIBRATE`.
+
+## Going back to the stock pin
+
+1. Refit the stock probe pin.
+2. `oc-plugin remove cartographer`. Don't use `oc-plugin disable`: it leaves `[probe]` commented out while dropping Cartographer, so Klipper has no probe and won't start.
+3. Tool offsets calibrated with this plugin are measured from T0, and are wrong for the stock pin. Put back the backup from step 9 above, `cp /usr/data/extruder.json.stock-pin /usr/data/firmwareRes/config/extruder.json`, or calibrate the offsets again with the pin.
 
 ## Not supported
 
@@ -71,7 +87,7 @@ The accelerometer isn't configured: its pins differ between V4 versions, and the
 
 ## Uninstall
 
-`oc-plugin remove cartographer` comments `[probe]` back in (it removes exactly the `#cartographer# ` prefixes), removes `/dev/cartographer`, and deletes the downloaded package with the rest of the plugin's data (`--keep-data` keeps it). The scan and touch models saved at the bottom of `printer.cfg` stay; delete the `#*# [cartographer ...]` sections if you don't reinstall. The stock probe pin needs to be refitted for the stock probe to work again.
+`oc-plugin remove cartographer` comments `[probe]` back in (it removes exactly the `#cartographer# ` prefixes), removes `/dev/cartographer`, and deletes the downloaded package with the rest of the plugin's data (`--keep-data` keeps it). The scan and touch models saved at the bottom of `printer.cfg` stay; delete the `#*# [cartographer ...]` sections if you don't reinstall. See [Going back to the stock pin](#going-back-to-the-stock-pin) for the tool offsets.
 
 ## Tests
 

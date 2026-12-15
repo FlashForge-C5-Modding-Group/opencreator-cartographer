@@ -221,5 +221,64 @@ ln -s "$T/elsewhere" "$DEV/cartographer"
 OC_CONFIG_DIR="$T/config"  "$bin/uninstall.sh" > /dev/null
 check "uninstall: someone else's link kept" [ -L "$DEV/cartographer" ]
 
+# ---- install.sh checks (stopping before anything is downloaded or changed) -------------
+
+# A Klippy layout whose Python is python3 with stub modules first on its path:
+# numpy (present or failing to import) and a pip that records being run and
+# fails, so nothing is downloaded.
+oc="$T/oc"
+stubs="$T/stubs"
+mkdir -p "$oc/klipper/klipper/klippy/extras" "$oc/klipper/klippy-env/bin" "$oc/config" "$stubs/pip"
+printf '#!/bin/sh\nPYTHONPATH="%s" exec python3 "$@"\n' "$stubs" > "$oc/klipper/klippy-env/bin/python"
+chmod +x "$oc/klipper/klippy-env/bin/python"
+: > "$stubs/pip/__init__.py"
+printf 'import sys\nif "--version" in sys.argv:\n    sys.exit(0)\nopen("%s", "w").close()\nsys.exit(3)\n' \
+    "$T/pip-ran" > "$stubs/pip/__main__.py"
+toolchanger="$oc/klipper/klipper/klippy/extras/creator5_toolchanger.py"
+probe_cfg="$oc/config/printer.probe.cfg"
+
+install() {
+    rm -f "$T/pip-ran"
+    cp "$stock" "$probe_cfg"
+    out=$(OC_KLIPPER_DIR="$oc/klipper/klipper" OC_CONFIG_DIR="$oc/config" OC_PLUGIN_DATA="$oc/data" \
+        $SH "$bin/install.sh" 2>&1)
+    code=$?
+}
+has() { case $out in *"$1"*) return 0;; esac; return 1; }
+probe_untouched() { same "$probe_cfg" "$stock"; }
+pip_not_run() { [ ! -e "$T/pip-ran" ]; }
+
+: > "$stubs/numpy.py"
+install
+check "no toolchanger module: fails" [ "$code" != 0 ]
+check "no toolchanger module: says why" has "has no [creator5_toolchanger] z_reference option"
+check "no toolchanger module: nothing downloaded" pip_not_run
+check "no toolchanger module: [probe] left on" probe_untouched
+
+printf 'class Toolchanger:\n    safe_z = 10\n' > "$toolchanger"
+install
+check "old Kalico: fails" [ "$code" != 0 ]
+check "old Kalico: says why" has "has no [creator5_toolchanger] z_reference option"
+check "old Kalico: nothing downloaded" pip_not_run
+check "old Kalico: [probe] left on" probe_untouched
+
+printf "z_reference = config.getchoice('z_reference', ['station', 't0'])\n" > "$toolchanger"
+printf 'raise ImportError("no numpy here")\n' > "$stubs/numpy.py"
+install
+check "no numpy: fails" [ "$code" != 0 ]
+check "no numpy: says why" has "has no numpy, which Cartographer needs"
+check "no numpy: nothing downloaded" pip_not_run
+check "no numpy: [probe] left on" probe_untouched
+
+printf '' > "$stubs/numpy.py"
+printf '[probe]\npin: PA1\n' > "$oc/config/printer.extra.cfg"
+printf '[mcu]\n#[probe]\n' > "$oc/config/printer.other.cfg"
+install
+check "checks pass: reaches pip" [ -e "$T/pip-ran" ]
+check "other [probe]: warned" has "warning: printer.extra.cfg has a [probe] section too"
+check "commented [probe] and printer.probe.cfg: not warned" [ "$(printf '%s\n' "$out" | grep -c 'section too')" = 1 ]
+check "pip failure: fails" [ "$code" != 0 ]
+check "pip failure: [probe] left on" probe_untouched
+
 echo "$passes passed, $fails failed"
 [ "$fails" = 0 ]
