@@ -15,5 +15,5 @@
     "uninstall": "bin/uninstall.sh"
   },
   "restart": ["klipper"],
-  "requires": { "modes": ["soc"], "memory_mb": 512 }
+  "requires": { "modes": ["soc"] }
 }
