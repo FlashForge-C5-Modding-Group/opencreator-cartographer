@@ -1,6 +1,6 @@
 #!/bin/sh
 # Install and update script: installs the Cartographer Python package for
-# Klippy, turns the stock probe off and links /dev/cartographer.
+# Klippy and links /dev/cartographer.
 #
 # oc-plugin runs it with the OC_* variables set. It can also be run by hand,
 # `sh /usr/data/opencreator/plugins/cartographer/bin/install.sh`, for example to
@@ -14,7 +14,6 @@ OC_PLUGIN_DIR=${OC_PLUGIN_DIR:-$(dirname "$here")}
 OC_PLUGIN_ID=${OC_PLUGIN_ID:-$(basename "$OC_PLUGIN_DIR")}
 OC_PLUGIN_DATA=${OC_PLUGIN_DATA:-$(dirname "$OC_PLUGIN_DIR")/.data/$OC_PLUGIN_ID}
 OC_KLIPPER_DIR=${OC_KLIPPER_DIR:-/usr/data/opencreator/klipper/klipper}
-OC_CONFIG_DIR=${OC_CONFIG_DIR:-/usr/data/opencreator/klipper/config}
 
 python="$(dirname "$OC_KLIPPER_DIR")/klippy-env/bin/python"
 site="$OC_PLUGIN_DATA/site"
@@ -27,17 +26,11 @@ fail() {
 [ -x "$python" ] || fail "no Klippy Python at $python"
 
 # Checked before anything is downloaded or changed: Klipper wouldn't start
-# with the plugin's config on a Kalico without z_reference, and Cartographer
-# doesn't load without numpy
-toolchanger="$OC_KLIPPER_DIR/klippy/extras/creator5_toolchanger.py"
-grep -q z_reference "$toolchanger" 2>/dev/null ||
-    fail "this Kalico ($OC_KLIPPER_DIR) has no [creator5_toolchanger] z_reference option; update OpenCreator first"
+# with the plugin's config on a Kalico that can't have a second probe next to
+# [probe], and Cartographer doesn't load without numpy
+grep -q '^class ProbeList' "$OC_KLIPPER_DIR/klippy/extras/probe.py" 2>/dev/null ||
+    fail "this Kalico ($OC_KLIPPER_DIR) doesn't support more than one probe; update OpenCreator first"
 "$python" -c 'import numpy' 2>/dev/null || fail "Klippy's Python ($python) has no numpy, which Cartographer needs"
-for cfg in "$OC_CONFIG_DIR"/*.cfg; do
-    [ "${cfg##*/}" = printer.probe.cfg ] && continue
-    grep -q '^\[probe\]' "$cfg" 2>/dev/null &&
-        echo "warning: ${cfg##*/} has a [probe] section too; comment it out or Klipper won't start"
-done
 
 mkdir -p "$OC_PLUGIN_DATA" || fail "can't create $OC_PLUGIN_DATA"
 
@@ -85,13 +78,6 @@ fi
 mv "$site.new" "$site" || fail "can't move the new package into place"
 rm -rf "$site.old"
 echo "Installed $PACKAGE $got"
-
-sh "$here/probe-cfg.sh" disable "$OC_CONFIG_DIR/printer.probe.cfg" || fail "couldn't turn the stock probe off"
-
-# A probe calibration saved with SAVE_CONFIG brings [probe] back from printer.cfg
-if grep -q '^#\*# \[probe\]' "$OC_CONFIG_DIR/printer.cfg" 2>/dev/null; then
-    echo "warning: printer.cfg's SAVE_CONFIG block has a [probe] section; delete its #*# lines or Klipper won't start"
-fi
 
 sh "$here/serial-link.sh" --once
 exit 0
