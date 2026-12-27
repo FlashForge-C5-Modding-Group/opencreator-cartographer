@@ -2,7 +2,7 @@
 
 An OpenCreator plugin that makes bed meshes with a Cartographer V4 eddy probe, connected by USB, on the Creator 5. The stock probe pin stays the printer's probe: it homes Z, measures the tool offsets and checks for the build plate. The Cartographer scans the bed with no tool on the carriage, and the stock pin taps a few points around the outside, where the Cartographer can't read. Together they mesh the same area as the stock probe, X0 to X250 and Y0 to Y250, in about a minute.
 
-Status: work in progress, tested on one printer with a side mount. Homing, scan calibration and bed meshes work there. With a cold bed, the mesh and an 11x11 stock probe mesh differed by 0.017 mm RMS inside the bed (0.041 mm at most) and 0.030 mm RMS along its edges (0.052 mm at most). Two meshes in a row were within 0.013 mm of each other. It hasn't been compared with a hot bed yet.
+Status: work in progress, tested on one printer with a side mount and Lite firmware. Homing, scan calibration and bed meshes work there. With a cold bed, the mesh and an 11x11 stock probe mesh differed by 0.015 mm RMS inside the bed (0.032 mm at most) and 0.023 mm RMS along its edges (0.042 mm at most). Two meshes in a row were within 0.013 mm of each other. It hasn't been compared with a hot bed yet.
 
 It installs Cartographer's Klipper plugin ([cartographer3d-plugin](https://pypi.org/project/cartographer3d-plugin/) 1.11.0) for Kalico and adds its config.
 
@@ -11,7 +11,7 @@ It installs Cartographer's Klipper plugin ([cartographer3d-plugin](https://pypi.
 - OpenCreator CFW with Klipper on the printer (SoC mode) and a 512 MB printer.
 - The stock probe pin, fitted and working.
 - Internet on the printer while installing and updating: the package is downloaded from PyPI.
-- A Cartographer V4 on USB. It shows up as a `ttyACM` serial port. Lite firmware is recommended: [FIRMWARE.md](FIRMWARE.md) shows how to switch to it.
+- A Cartographer V4 on USB. It shows up as a `ttyACM` serial port. Lite firmware is recommended, because Full takes nearly all of a processor core during a scan: [FIRMWARE.md](FIRMWARE.md) shows how to switch to it.
 - A mount that leaves the stock pin as the lowest point of the empty carriage and lets X home. Check the clearance under the Cartographer's header pins too: if they touch the bed, the stock probe's readings jump around by tenths of a millimetre.
 
 ## Install
@@ -66,7 +66,7 @@ The plugin's config reads that file last, so it can change any of its settings, 
 
 ## Calibration
 
-Once, and again after moving the Cartographer or the stock pin. Keep a hand on the power switch the first time.
+Once, and again after moving the Cartographer or the stock pin, or changing the Cartographer's firmware. Keep a hand on the power switch the first time.
 
 1. Push the stock pin up by hand and check that `QUERY_PROBE` changes. A light push can go back to `open` while you hold it; that's normal.
 2. `G28`. Z homes with the stock pin.
