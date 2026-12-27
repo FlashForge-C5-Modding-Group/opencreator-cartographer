@@ -43,7 +43,7 @@ class Printer:
         self.profiles = {name: None for name in profiles}
         self.saved, self.tap_points, self.moves, self.messages = [], [], [], []
         self.tool, self.sensor_error, self.drift, self.mesh = None, None, 0.0, None
-        self.pos = [117.0, 126.0, 2.0]
+        self.pos = [26.5, 256.0, 2.0]   # where a full scan ends: back left
         self.horizontal_move_z = 3.0
         self.error = CommandError
         cartographer_edges.load_config(self)
@@ -104,6 +104,9 @@ class Printer:
             if value is not None:
                 self.pos[i] = value
 
+    def get_position(self):
+        return self.pos + [0.0]
+
     def get_offsets(self):
         return -13.0, -4.0, 0.0
 
@@ -163,10 +166,10 @@ class ExtendTest(unittest.TestCase):
         p = Printer(tilted)
         p.scan()
         p.command(p)
-        self.assertEqual(p.tap_points[0], REFERENCE)
-        ring = {(x, y) for x in (0.0, 125.0, 250.0) for y in (0.0, 125.0, 250.0)} - {(125.0, 125.0)}
-        self.assertEqual(set(p.tap_points[1:]), ring)
-        self.assertEqual(len(p.tap_points), 9)
+        # once around from where the scan ended, and the zero last
+        self.assertEqual(p.tap_points, [
+            (0.0, 250.0), (0.0, 125.0), (0.0, 0.0), (125.0, 0.0), (250.0, 0.0), (250.0, 125.0),
+            (250.0, 250.0), (125.0, 250.0), REFERENCE])
         self.assertEqual(set(p.moves), {3.0})   # never sideways below the travel height
         self.assertEqual(p.pos[2], 3.0)
         xs, ys, _ = p.result()
@@ -199,6 +202,8 @@ class ExtendTest(unittest.TestCase):
         p.command(p)
         self.assertEqual(len(p.tap_points), 21)
         self.assertEqual(len(set(p.tap_points)), 21)
+        steps = [abs(a[0] - b[0]) + abs(a[1] - b[1]) for a, b in zip(p.tap_points[:-2], p.tap_points[1:-1])]
+        self.assertEqual(set(steps), {50.0})   # always to the next one along the edge
         self.assertTrue({(0.0, 50.0), (250.0, 200.0), (100.0, 0.0), (150.0, 250.0)} <= set(p.tap_points))
         self.assertLess(p.worst(), 1e-6)
 
@@ -213,7 +218,7 @@ class ExtendTest(unittest.TestCase):
         p = Printer(tilted, lambda x, y: tilted(x, y) + 0.01 * max(0.0, y - 241.0))
         p.scan((60.0, 150.0), (150.0, 241.0), (8, 8), "adaptive-1")
         p.command(p)
-        self.assertEqual(p.tap_points, [REFERENCE, (150.0, 250.0), (60.0, 250.0)])
+        self.assertEqual(p.tap_points, [(60.0, 250.0), (150.0, 250.0), REFERENCE])
         xs, ys, _ = p.result()
         self.assertEqual((xs[0], xs[-1], ys[0], ys[-1]), (60.0, 150.0, 150.0, 250.0))
         self.assertLess(p.worst(), 1e-6)

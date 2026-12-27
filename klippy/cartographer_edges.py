@@ -188,15 +188,21 @@ class CartographerEdges:
             if status["sensor_error"] or status["active_tool"] is not None:
                 # A tool's nozzle hangs below the pin
                 raise gcmd.error("Edge taps need an empty carriage: dock the tool first (AFC_UNSELECT_TOOL)")
-        # Once around the bed: front, right, back, left. Sides share their corners.
-        points = {}
-        for side, backwards in (((1, 0), False), ((0, 1), False), ((1, 1), True), ((0, 0), True)):
-            line = taps.get(side, [])
-            points.update(dict.fromkeys(reversed(line) if backwards else line))
         probe = self.printer.lookup_object("probe")
+        x_offset, y_offset, _ = probe.get_offsets()
+        x, y = self.printer.lookup_object("toolhead").get_position()[:2]
+        here = (x + x_offset, y + y_offset)
+        # Sides share their corners
+        left = {point for line in taps.values() for point in line}
+        heights = {}
+        while left:
+            # The nearest one next: around the bed from where the scan ended
+            here = min(left, key=lambda point: (round(math.dist(point, here), 3), point))
+            left.remove(here)
+            heights[here] = self._tap_point(gcmd, probe, here)
         # Measured from the mesh's zero, so that drift since homing cancels out
         zero = self._tap_point(gcmd, probe, self.reference)
-        return {point: self._tap_point(gcmd, probe, point) - zero for point in points}
+        return {point: z - zero for point, z in heights.items()}
 
     def _tap_point(self, gcmd, probe, point):
         toolhead = self.printer.lookup_object("toolhead")
