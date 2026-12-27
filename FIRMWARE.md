@@ -1,6 +1,6 @@
 # Switching the Cartographer V4 to Lite firmware
 
-Lite sends fewer readings to the printer than Full and otherwise works the same. Cartographer [recommends it](https://docs.cartographer3d.com/cartographer-probe/firmware/#full-vs-lite-firmware) for printers with a small processor. With Full, Klipper used about 93% of one processor core during a scan on a Creator 5.
+Lite sends fewer readings to the printer than Full and otherwise works the same. Cartographer [recommends it](https://docs.cartographer3d.com/cartographer-probe/firmware/#full-vs-lite-firmware) for printers with a small processor. On a Creator 5, Klipper used about 93% of one processor core during a scan with Full and about 52% with Lite. Scans of the same bed with both differed by 0.002 mm on average, 0.011 mm at most.
 
 To see which one you have, look for `Loaded MCU 'cartographer'` in Klipper's log. Lite says `CARTOGRAPHER v4 6.2.0 Lite`, and Full has no `Lite` at the end.
 
@@ -80,7 +80,7 @@ kill -CONT $LOOP
 
 Klipper is back after about half a minute, with the warning `Removing incompatible scan model 'default'`. That's expected.
 
-If the camera picture is gone, reboot the printer before going on. The camera shares a USB hub with the probe, and on the test printer it stopped when the probe reconnected. Restarting only the camera didn't bring it back.
+If the camera picture is gone, reboot the printer before going on. The camera shares a USB hub with the probe, and on the test printer it stopped when the probe reconnected. Restarting only the camera didn't bring it back; switching the printer off and on did.
 
 ## 6. Calibrate
 
