@@ -38,7 +38,7 @@ Installing:
 
 - first checks that Kalico supports more than one probe and Klippy's Python has numpy, and stops without changing anything if not,
 - downloads the package into the plugin's data folder (`/usr/data/opencreator/plugins/.data/cartographer/site`); Klippy's own Python is not changed,
-- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, and `[bed_mesh] zero_reference_position: 117, 126` (where the stock pin touches the bed when Z homes), `mesh_min: 15, 10` and `mesh_max: 235, 240`. It makes `BED_MESH_CALIBRATE` scan, and turns Cartographer's touch commands off,
+- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, and `[bed_mesh] zero_reference_position: 117, 126` (where the stock pin touches the bed when Z homes), `mesh_min: 14, 12` and `mesh_max: 240, 241`. It makes `BED_MESH_CALIBRATE` scan, and turns Cartographer's touch commands off,
 - starts the `serial-link` service, which keeps `/dev/cartographer` linked to the probe's port. The printer has no `/dev/serial/by-id`, and the port's number depends on what else is plugged in. The service checks every 2 seconds for a `ttyACM` port whose USB manufacturer is `Cartographer`, and removes the link while the probe is unplugged. It never replaces a file at `/dev/cartographer` that isn't a symlink. `oc-plugin logs cartographer serial-link` shows what it did.
 
 `oc-plugin update cartographer` runs the install again when there's a new version of the plugin. To reinstall the package by hand, run `sh /usr/data/opencreator/plugins/cartographer/bin/install.sh` and restart Klipper. Klipper says the same if the package is missing.
@@ -81,7 +81,8 @@ Then `BED_MESH_CALIBRATE`, or Level + Save, scans the bed.
 - `BED_MESH_CALIBRATE`, print start and Level + Save all scan with the Cartographer.
 - `BED_MESH_CALIBRATE PROBE=probe` meshes with the stock probe, to compare.
 - Scans measure 20x20 points, about 30 seconds for the whole bed. Add `PROBE_COUNT=10,10` for a quicker one. Stock probe meshes keep `[bed_mesh] probe_count`.
-- The mesh covers X15 to X235 and Y10 to Y240, with either probe. Closer to the edges the coil hangs partly off the plate and reads the bed as too low, and at the back the carriage would have to go past its Y limit. These limits are known to be clean, but may not be the closest possible.
+- The mesh covers X14 to X240 and Y12 to Y241, with either probe. Closer to the left, right and front edges the coil hangs partly off the plate and reads the bed as too low. The limits are where that error reaches about 0.005 mm, measured on one printer in 1 mm steps.
+- Don't scan past Y241. The carriage is 15 mm behind the coil, and on the test printer it touches the idler by about Y258, before Klipper's Y260 limit stops it.
 - Outside that area Klipper repeats the height at the mesh's edge. On a bed that slopes there it can be well off: 0.17 mm in the back left corner of the test printer.
 - To see the outer strip, mesh the whole bed with the stock probe: `BED_MESH_CALIBRATE PROBE=probe PROFILE=stock_full MESH_MIN=0,0 MESH_MAX=250,250 PROBE_COUNT=11,11`.
 
