@@ -2,6 +2,8 @@
 
 An OpenCreator plugin that makes bed meshes with a Cartographer V4 eddy probe, connected by USB, on the Creator 5. The stock probe pin stays the printer's probe: it homes Z, measures the tool offsets and checks for the build plate. The Cartographer only scans the bed, with no tool on the carriage.
 
+Status: work in progress, tested on one printer with a side mount. Homing, scan calibration and bed meshes work there. With a cold bed, a 10x10 scan and a stock probe mesh of the same points differed by 0.014 mm RMS, 0.053 mm at most.
+
 It installs Cartographer's Klipper plugin ([cartographer3d-plugin](https://pypi.org/project/cartographer3d-plugin/) 1.11.0) for Kalico and adds its config.
 
 ## Requirements
@@ -10,15 +12,25 @@ It installs Cartographer's Klipper plugin ([cartographer3d-plugin](https://pypi.
 - The stock probe pin, fitted and working.
 - Internet on the printer while installing and updating: the package is downloaded from PyPI.
 - A Cartographer V4 on USB. It shows up as a `ttyACM` serial port.
-- The coil 2.6 to 3 mm above the tip of the stock probe pin, and the pin the lowest point of the empty carriage.
+- A mount that leaves the stock pin as the lowest point of the empty carriage and lets X home. Check the clearance under the Cartographer's header pins too: if they touch the bed, the stock probe's readings jump around by tenths of a millimetre.
 
 ## Install
 
+This version is on the `feat/scan-only-mesh` branch. `main` still has version 0.1, which turns the stock probe off.
+
+The repository is private, so the printer can't download it without a GitHub login. Copy this branch's files to the printer and install from there:
+
 ```sh
-oc-plugin install https://github.com/<owner>/opencreator-cartographer
+oc-plugin install /usr/data/opencreator-cartographer
 ```
 
-or from a copy on the printer: `oc-plugin install /usr/data/opencreator-cartographer`. Klipper restarts afterwards.
+With access to the repository, this does the same:
+
+```sh
+oc-plugin install https://github.com/wondercrash/opencreator-cartographer --ref feat/scan-only-mesh
+```
+
+Klipper restarts afterwards.
 
 Coming from version 0.1, which replaced the stock probe: run `oc-plugin remove cartographer` first. That turns the stock `[probe]` back on. Then install this version.
 
@@ -33,18 +45,21 @@ Installing:
 
 ## Probe offsets
 
-`x_offset: -17.8` and `y_offset: -17` come from the CAD of the side mount: seen from T0's nozzle, the coil is 17.8 mm toward X home and 17 mm toward the front. They only decide where on the bed each reading belongs, so a millimetre or two shifts the mesh slightly. Check them on your printer:
+`x_offset: -16.5` and `y_offset: -15` were measured on one printer with the side mount: seen from T0's nozzle, the coil is 16.5 mm toward X home and 15 mm toward the front. They only decide where on the bed each reading belongs, so a millimetre or two shifts the mesh slightly. A different mount needs its own values. To measure them, with the bed cold:
 
-1. Pick up T0, put a small mark on the bed (tape and a fine pen) under the nozzle, and note the position: X1, Y1.
-2. Dock T0, then jog until the centre of Cartographer's coil is over the mark, and note the position: X2, Y2.
-3. `x_offset` = X1 - X2 and `y_offset` = Y1 - Y2.
+1. `G28`, then `T0`. Move the nozzle to the middle of the bed, stick a piece of tape under it and make a small dot right below the tip.
+2. Run `GET_POSITION` and note X and Y from the `toolhead:` line: X1, Y1.
+3. Raise the nozzle (`G1 Z20 F600`), then `G28` to dock T0.
+4. Bring the empty carriage down to about Z3 and jog until the centre of the coil is over the dot. Look from the front and from the side.
+5. Run `GET_POSITION` again: X2, Y2.
+6. `x_offset` = X1 - X2 and `y_offset` = Y1 - Y2. Take the tape off.
 
 To change them, create `cartographer-override.cfg` next to `printer.cfg` with your values:
 
 ```ini
 [cartographer]
-x_offset: -17.2
-y_offset: -16.7
+x_offset: -16.2
+y_offset: -14.7
 ```
 
 The plugin's config reads that file last, so it can change any of its settings, and plugin updates leave it alone. Restart Klipper afterwards.
@@ -53,10 +68,11 @@ The plugin's config reads that file last, so it can change any of its settings, 
 
 Once, and again after moving the Cartographer or the stock pin. Keep a hand on the power switch the first time.
 
-1. Push the stock pin up by hand and check that `QUERY_PROBE` changes.
+1. Push the stock pin up by hand and check that `QUERY_PROBE` changes. A light push can go back to `open` while you hold it; that's normal.
 2. `G28`. Z homes with the stock pin.
-3. With the bed clean and cold, `CARTOGRAPHER_SCAN_CALIBRATE`. It homes again, takes the height from the stock pin, and moves the pin down to 0.1 mm over the bed while it reads the coil. There is no paper test.
-4. `SAVE_CONFIG`.
+3. `PROBE_ACCURACY`. The range should be well under 0.02 mm. If it isn't, look for something other than the pin touching the bed before going on.
+4. With the bed clean and cold, `CARTOGRAPHER_SCAN_CALIBRATE`. It homes again, takes the height from the stock pin, lowers the pin to 0.1 mm over the bed and calibrates from there. Cartographer's own guide has you lower the nozzle by hand and run `ACCEPT`. Don't do that here: the plugin's macro does both. It's finished when the console says the scan model has been saved.
+5. `SAVE_CONFIG`.
 
 Then `BED_MESH_CALIBRATE`, or Level + Save, scans the bed.
 
@@ -65,7 +81,9 @@ Then `BED_MESH_CALIBRATE`, or Level + Save, scans the bed.
 - `BED_MESH_CALIBRATE`, print start and Level + Save all scan with the Cartographer.
 - `BED_MESH_CALIBRATE PROBE=probe` meshes with the stock probe, to compare.
 - Scans measure 20x20 points, about 30 seconds for the whole bed. Add `PROBE_COUNT=10,10` for a quicker one. Stock probe meshes keep `[bed_mesh] probe_count`.
-- The mesh covers X15 to X235 and Y10 to Y240, with either probe. Closer to the edges the coil hangs partly off the plate and reads the bed as too low, and at the back the carriage would have to go past its Y limit. The mesh's edge height is used outside that area.
+- The mesh covers X15 to X235 and Y10 to Y240, with either probe. Closer to the edges the coil hangs partly off the plate and reads the bed as too low, and at the back the carriage would have to go past its Y limit. These limits are known to be clean, but may not be the closest possible.
+- Outside that area Klipper repeats the height at the mesh's edge. On a bed that slopes there it can be well off: 0.17 mm in the back left corner of the test printer.
+- To see the outer strip, mesh the whole bed with the stock probe: `BED_MESH_CALIBRATE PROBE=probe PROFILE=stock_full MESH_MIN=0,0 MESH_MAX=250,250 PROBE_COUNT=11,11`.
 
 ## Not supported
 
