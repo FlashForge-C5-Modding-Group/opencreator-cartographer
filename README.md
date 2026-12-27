@@ -62,7 +62,7 @@ x_offset: -16.2
 y_offset: -14.7
 ```
 
-The plugin's config reads that file last, so it can change any of its settings, and plugin updates leave it alone. Restart Klipper afterwards.
+The plugin's config reads that file last, so it can change any of its settings, and plugin updates leave it alone. `plugins/cartographer.cfg` lists the settings with their defaults and what they do; don't change them there, because an update replaces that file. Restart Klipper afterwards.
 
 ## Calibration
 
