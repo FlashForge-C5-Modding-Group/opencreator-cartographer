@@ -8,7 +8,8 @@ It installs Cartographer's Klipper plugin ([cartographer3d-plugin](https://pypi.
 
 ## Requirements
 
-- OpenCreator CFW with Klipper on the printer (SoC mode) and a 512 MB printer.
+- OpenCreator CFW with Klipper on the printer (SoC mode).
+- Tested on a 512 MB printer only. A 256 MB one should work with Lite firmware, but nobody has tried it: a 20x20 scan took about 14 MB on top of what was already in use. Check with `free -m` over SSH before and during a scan; at least 40 MB should stay available.
 - The stock probe pin, fitted and working.
 - Internet on the printer while installing and updating: the package is downloaded from PyPI.
 - A Cartographer V4 on USB. It shows up as a `ttyACM` serial port. Lite firmware is recommended, because Full takes nearly all of a processor core during a scan: [FIRMWARE.md](FIRMWARE.md) shows how to switch to it.
