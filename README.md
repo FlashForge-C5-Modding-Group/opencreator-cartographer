@@ -1,8 +1,8 @@
 # Cartographer bed mesh for OpenCreator
 
-An OpenCreator plugin that makes bed meshes with a Cartographer V4 eddy probe, connected by USB, on the Creator 5. The stock probe pin stays the printer's probe: it homes Z, measures the tool offsets and checks for the build plate. The Cartographer only scans the bed, with no tool on the carriage.
+An OpenCreator plugin that makes bed meshes with a Cartographer V4 eddy probe, connected by USB, on the Creator 5. The stock probe pin stays the printer's probe: it homes Z, measures the tool offsets and checks for the build plate. The Cartographer scans the bed with no tool on the carriage, and the stock pin taps a few points around the outside, where the Cartographer can't read. Together they mesh the same area as the stock probe, X0 to X250 and Y0 to Y250, in about a minute.
 
-Status: work in progress, tested on one printer with a side mount. Homing, scan calibration and bed meshes work there. With a cold bed, a 10x10 scan and a stock probe mesh of the same points differed by 0.014 mm RMS, 0.053 mm at most.
+Status: work in progress, tested on one printer with a side mount. Homing, scan calibration and bed meshes work there. With a cold bed, the mesh and an 11x11 stock probe mesh differed by 0.017 mm RMS inside the bed (0.041 mm at most) and 0.030 mm RMS along its edges (0.052 mm at most). Two meshes in a row were within 0.013 mm of each other. It hasn't been compared with a hot bed yet.
 
 It installs Cartographer's Klipper plugin ([cartographer3d-plugin](https://pypi.org/project/cartographer3d-plugin/) 1.11.0) for Kalico and adds its config.
 
@@ -41,7 +41,7 @@ Installing:
 - adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, and `[bed_mesh] zero_reference_position: 117, 126` (where the stock pin touches the bed when Z homes), `mesh_min: 10, 10` and `mesh_max: 243, 241`. It makes `BED_MESH_CALIBRATE` scan and then extend the mesh to the bed's edges, and turns Cartographer's touch commands off,
 - starts the `serial-link` service, which keeps `/dev/cartographer` linked to the probe's port. The printer has no `/dev/serial/by-id`, and the port's number depends on what else is plugged in. The service checks every 2 seconds for a `ttyACM` port whose USB manufacturer is `Cartographer`, and removes the link while the probe is unplugged. It never replaces a file at `/dev/cartographer` that isn't a symlink. `oc-plugin logs cartographer serial-link` shows what it did.
 
-`oc-plugin update cartographer` runs the install again when there's a new version of the plugin. To reinstall the package by hand, run `sh /usr/data/opencreator/plugins/cartographer/bin/install.sh` and restart Klipper. Klipper says the same if the package is missing.
+`oc-plugin update cartographer` runs the install again when there's a new version of the plugin. After changing the plugin's Python files by hand, restart the Klipper service from the web UI's power menu: `RESTART` and `SAVE_CONFIG` keep the code that is already loaded. To reinstall the package by hand, run `sh /usr/data/opencreator/plugins/cartographer/bin/install.sh` and restart Klipper. Klipper says the same if the package is missing.
 
 ## Probe offsets
 
@@ -74,17 +74,20 @@ Once, and again after moving the Cartographer or the stock pin. Keep a hand on t
 4. With the bed clean and cold, `CARTOGRAPHER_SCAN_CALIBRATE`. It homes again, takes the height from the stock pin, lowers the pin to 0.1 mm over the bed and calibrates from there. Cartographer's own guide has you lower the nozzle by hand and run `ACCEPT`. Don't do that here: the plugin's macro does both. It's finished when the console says the scan model has been saved.
 5. `SAVE_CONFIG`.
 
-Then `BED_MESH_CALIBRATE`, or Level + Save, scans the bed.
+Then `BED_MESH_CALIBRATE`, or Level + Save, meshes the bed.
+
+Scans run with the stock pin 2 mm over the bed. Before the first one, check that nothing touches at that height: with an empty carriage, `G28`, `BED_MESH_CLEAR`, then `G90` and `G1 Z5 F600`. Move over the bed's highest corner, go down with `G1 Z2 F120`, and look under the pin and the Cartographer's header pins. Go back up with `G1 Z5 F600` before moving sideways. If it's tight, level the bed or set a higher `mesh_height`.
 
 ## Meshing
 
 - `BED_MESH_CALIBRATE`, print start and Level + Save all scan with the Cartographer.
 - `BED_MESH_CALIBRATE PROBE=probe` meshes with the stock probe, to compare.
-- Scans measure 20x20 points at 2 mm, about 30 seconds for the whole bed. Add `PROBE_COUNT=10,10` for a quicker one. Stock probe meshes keep `[bed_mesh] probe_count`.
+- Scans measure 20x20 points. The whole bed takes about 30 seconds, and the taps after it about 25 more. `PROBE_COUNT=10,10` scans fewer points. Stock probe meshes keep `[bed_mesh] probe_count`.
+- The scan height is `mesh_height` in `[cartographer scan]`, or `HEIGHT=3` for one mesh. From higher up the coil reads less correctly near the edges: at 3 mm, `mesh_min: 14, 12` and `mesh_max: 240, 241` keep the same accuracy.
 - The scan covers X10 to X243 and Y10 to Y241. Closer to the left, right and front edges the coil hangs partly off the plate and reads the bed as too low. The limits are where that error reaches about 0.01 mm, measured on one printer in 1 mm steps. Stock probe meshes use the same limits.
 - Don't scan past Y241. The carriage is 15 mm behind the coil, and on the test printer it touches the idler by about Y258, before Klipper's Y260 limit stops it.
-- After the scan the mesh is extended to X0 to X250 and Y0 to Y250, like a stock probe mesh. The scan's slope continues past its edges, and the stock pin corrects it with 9 taps: the 4 corners, the middle of each side, and one at the mesh's zero to measure the others from. Adaptive meshes are only extended where the print reaches past the scan, with as many taps as that needs.
-- The taps are set in `[cartographer_edges]`, in `cartographer-override.cfg`. `taps: False` only continues the slope. `tap_spacing: 50` makes 21 taps instead of 9, for a bed that bends a lot along its edges. If a tap is more than `max_tap_error` (0.4 mm) from where the slope leads, the mesh stops with an error: check that the plate is on straight.
+- After the scan the mesh is extended to X0 to X250 and Y0 to Y250, like a stock probe mesh. The scan's slope continues past its edges, and the stock pin corrects it with 9 taps: the 4 corners, the middle of each side, and one at the mesh's zero. The taps start where the scan ended and go once around the bed. The one at the zero comes last: the others are measured from it, so a Z that drifted since homing doesn't raise or lower the edges. Each point is tapped as often as `[probe] samples` says, twice in OpenCreator. Adaptive meshes are only extended where the print reaches past the scan, with as many taps as that needs.
+- The taps are set in `[cartographer_edges]`, in `cartographer-override.cfg`. `taps: False` only continues the slope. `tap_spacing: 50` makes 21 taps instead of 9, for a bed that bends a lot along its edges. If a tap is more than `max_tap_error` (0.4 mm) from where the slope leads, the command stops with an error and the mesh ends where the scan does: check that the plate is on straight.
 - With `MESH_MIN` or `MESH_MAX`, just that area is scanned and nothing is extended.
 - To compare, mesh the whole bed with the stock probe: `BED_MESH_CALIBRATE PROBE=probe PROFILE=stock_full MESH_MIN=0,0 MESH_MAX=250,250 PROBE_COUNT=11,11`.
 
