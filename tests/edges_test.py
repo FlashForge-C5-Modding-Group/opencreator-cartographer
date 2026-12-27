@@ -44,6 +44,7 @@ class Printer:
         self.saved, self.tap_points, self.moves, self.messages = [], [], [], []
         self.tool, self.sensor_error, self.drift, self.mesh = None, None, 0.0, None
         self.pos = [26.5, 256.0, 2.0]   # where a full scan ends: back left
+        self.objects, self.tower, self.params, self.scripts = [], [], {}, []
         self.horizontal_move_z = 3.0
         self.error = CommandError
         cartographer_edges.load_config(self)
@@ -81,10 +82,21 @@ class Printer:
         return 0.0
 
     def register_command(self, name, func, desc):
-        self.command = func
+        if name == "CARTOGRAPHER_EXTEND_MESH":
+            self.command = func
+        else:
+            self.adaptive_scan = func
+
+    def run_script_from_command(self, script):
+        self.scripts.append(script)
 
     def get_status(self, eventtime=None):
-        return {"profiles": self.profiles, "active_tool": self.tool, "sensor_error": self.sensor_error}
+        return {"profiles": self.profiles, "active_tool": self.tool, "sensor_error": self.sensor_error,
+                "objects": self.objects}
+
+    # mask_mesh
+    def _prime_tower_polygons(self):
+        return self.tower
 
     # bed_mesh
     def get_mesh(self):
@@ -122,6 +134,12 @@ class Printer:
     # gcmd
     def respond_info(self, message):
         self.messages.append(message)
+
+    def get_command_parameters(self):
+        return self.params
+
+    def get_float(self, name, default, minval):
+        return float(self.params.get(name, default))
 
     # test helpers
     def scan(self, low=LIMITS[0], high=LIMITS[1], count=(20, 20), name="default"):
@@ -254,6 +272,57 @@ class ExtendTest(unittest.TestCase):
         p = Printer(tilted)
         with self.assertRaisesRegex(CommandError, "No bed mesh"):
             p.command(p)
+
+
+def box(x0, y0, x1, y1):
+    return [[x0, y0], [x1, y0], [x1, y1], [x0, y1]]
+
+
+class AdaptiveTest(unittest.TestCase):
+    def scan(self, *objects, tower=None, **params):
+        """The parameters of the scan for these objects."""
+        p = Printer(tilted, options={"adaptive_margin": 5.0})
+        p.objects = [{"name": "o", "polygon": box(*o)} for o in objects]
+        p.tower = [box(*tower)] if tower else []
+        p.params = dict({"ADAPTIVE": "1", "PROBE_COUNT": "20,20"}, **params)
+        p.adaptive_scan(p)
+        (script,) = p.scripts
+        command, *words = script.split()
+        self.assertEqual(command, "_OC_NATIVE_BED_MESH_CALIBRATE")
+        result = dict(word.split("=") for word in words)
+        self.assertEqual((result["PROBE"], result["ADAPTIVE"]), ("cartographer", "1"))
+        return result
+
+    def area(self, *objects, **options):
+        result = self.scan(*objects, **options)
+        return [tuple(float(v) for v in result[k].split(",")) for k in ("MESH_MIN", "MESH_MAX", "PROBE_COUNT")]
+
+    def test_covers_the_objects_and_margin(self):
+        self.assertEqual(self.area((95, 95, 110, 155), (120, 100, 155, 120)), [(90, 90), (160, 160), (7, 7)])
+
+    def test_covers_the_prime_tower(self):
+        self.assertEqual(self.area((95, 95, 155, 155), tower=(165, 200, 195, 230))[:2], [(90, 90), (200, 235)])
+
+    def test_full_plate_is_the_full_scan(self):
+        self.assertEqual(self.area((1, 1, 249, 249)), [LIMITS[0], LIMITS[1], (20, 20)])
+
+    def test_prints_beside_the_limits_scan_inwards_from_them(self):
+        for objects, axis, low, high in (
+            ((1, 100, 4, 140), 0, 10.0, 34.53), ((249, 100, 250, 140), 0, 218.47, 243.0),
+            ((100, 1, 140, 4), 1, 10.0, 34.32), ((100, 248, 140, 250), 1, 216.68, 241.0),
+        ):
+            area = self.area(objects)
+            self.assertEqual((area[0][axis], area[1][axis], area[2][axis]), (low, high, 3))
+
+    def test_small_object_keeps_the_point_spacing(self):
+        self.assertEqual(self.area((124, 124, 126, 126)), [(112.74, 112.84), (137.26, 137.16), (3, 3)])
+
+    def test_no_outlines_scans_the_full_bed(self):
+        self.assertNotIn("MESH_MIN", self.scan())
+
+    def test_passes_on_other_parameters(self):
+        result = self.scan((95, 95, 155, 155), SPEED="300", ADAPTIVE_MARGIN="10", PROBE_COUNT="10")
+        self.assertEqual((result["SPEED"], result["MESH_MIN"]), ("300", "85.00,85.00"))
 
 
 if __name__ == "__main__":

@@ -5,7 +5,11 @@
 # the mesh's edge. This continues the scan's slope there instead, and corrects it
 # with a few taps of the stock probe around the outside.
 #
+# It also picks the area of adaptive scans, because Cartographer's own choice
+# leaves out the prime tower and fails for prints beside the scan's limits.
+#
 # This file may be distributed under the terms of the GNU GPLv3 license.
+import logging
 import math
 
 import numpy as np
@@ -33,6 +37,28 @@ def weights(grid, coords):
 def spaced(low, high, spacing):
     """Evenly spaced positions from low to high, at most spacing apart."""
     return np.linspace(low, high, max(1, math.ceil((high - low) / spacing - 1e-6)) + 1)
+
+
+def adaptive_area(points, margin, limits, count):
+    """The (min, max) corners and point count of a scan around points.
+
+    It keeps the full scan's point spacing. It's at least two steps wide, to get
+    the bed's slope from: beside the limits, that reaches in from them.
+    """
+    low, high, counts = [], [], []
+    for axis in (0, 1):
+        first, last = limits[0][axis], limits[1][axis]
+        step = (last - first) / (count[axis] - 1)
+        start = min(max(min(p[axis] for p in points) - margin, first), last)
+        end = max(min(max(p[axis] for p in points) + margin, last), first)
+        width = min(2.0 * step, last - first)
+        if end - start < width:
+            start = min(max((start + end - width) / 2.0, first), last - width)
+            end = start + width
+        low.append(round(start, 2))
+        high.append(round(end, 2))
+        counts.append(max(3, math.ceil((end - start) / step - 1e-6) + 1))
+    return low, high, counts
 
 
 class Extension:
@@ -133,12 +159,61 @@ class CartographerEdges:
         )
         self.reference = mesh.getfloatlist("zero_reference_position", count=2)
         self.speed = mesh.getfloat("speed", 50.0, above=0.0)
+        self.margin = mesh.getfloat("adaptive_margin", 0.0)
         self.bed_mesh = self.printer.load_object(config, "bed_mesh")
-        self.printer.lookup_object("gcode").register_command(
+        self.gcode = self.printer.lookup_object("gcode")
+        self.gcode.register_command(
             "CARTOGRAPHER_EXTEND_MESH",
             self.cmd_CARTOGRAPHER_EXTEND_MESH,
             desc=self.cmd_CARTOGRAPHER_EXTEND_MESH_help,
         )
+        self.gcode.register_command(
+            "CARTOGRAPHER_ADAPTIVE_SCAN",
+            self.cmd_CARTOGRAPHER_ADAPTIVE_SCAN,
+            desc=self.cmd_CARTOGRAPHER_ADAPTIVE_SCAN_help,
+        )
+
+    cmd_CARTOGRAPHER_ADAPTIVE_SCAN_help = "Scan the area of the print's objects and prime tower"
+
+    def cmd_CARTOGRAPHER_ADAPTIVE_SCAN(self, gcmd):
+        params = dict(gcmd.get_command_parameters(), PROBE="cartographer", ADAPTIVE="1")
+        count = [int(v) for v in params["PROBE_COUNT"].split(",")]
+        count = (count[0], count[-1])
+        if min(count) < 3:
+            raise gcmd.error("PROBE_COUNT must be 3 or more")
+        margin = gcmd.get_float("ADAPTIVE_MARGIN", self.margin, minval=0.0)
+        exclude_object = self.printer.lookup_object("exclude_object", None)
+        objects = exclude_object.get_status()["objects"] if exclude_object is not None else []
+        points = [point for item in objects for point in item.get("polygon", ())]
+        if points:
+            tower = self._prime_tower()
+            low, high, count = adaptive_area(points + tower, margin, self.limits, count)
+            # With a margin past the limits, Cartographer scans exactly this area
+            params.update(
+                MESH_MIN="%.2f,%.2f" % tuple(low),
+                MESH_MAX="%.2f,%.2f" % tuple(high),
+                PROBE_COUNT="%d,%d" % tuple(count),
+                ADAPTIVE_MARGIN="1000",
+            )
+            gcmd.respond_info(
+                "Adaptive scan of X%.0f-%.0f Y%.0f-%.0f, %dx%d points, around %d objects%s"
+                % (low[0], high[0], low[1], high[1], count[0], count[1], len(objects),
+                   " and the prime tower" if tower else "")
+            )
+        else:
+            gcmd.respond_info("No object outlines: scanning the full bed")
+        self.gcode.run_script_from_command(
+            "_OC_NATIVE_BED_MESH_CALIBRATE " + " ".join("%s=%s" % item for item in params.items())
+        )
+
+    def _prime_tower(self):
+        """Corners of the print's prime tower, found as for stock probe meshes."""
+        mask_mesh = self.printer.lookup_object("mask_mesh", None)
+        find = getattr(mask_mesh, "_prime_tower_polygons", None)
+        if find is None:
+            logging.info("cartographer_edges: this Kalico can't find prime towers")
+            return []
+        return [point for polygon in find() for point in polygon]
 
     cmd_CARTOGRAPHER_EXTEND_MESH_help = "Extend the scanned mesh to the bed's edges"
 
