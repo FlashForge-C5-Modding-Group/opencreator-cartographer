@@ -26,7 +26,7 @@ Installing:
 
 - first checks that Kalico supports more than one probe and Klippy's Python has numpy, and stops without changing anything if not,
 - downloads the package into the plugin's data folder (`/usr/data/opencreator/plugins/.data/cartographer/site`); Klippy's own Python is not changed,
-- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, and `[bed_mesh] zero_reference_position: 117, 126` (where the stock pin touches the bed when Z homes), `mesh_min: 15, 15` and `mesh_max: 243.7, 240`. It makes `BED_MESH_CALIBRATE` scan, and turns Cartographer's touch commands off,
+- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, and `[bed_mesh] zero_reference_position: 117, 126` (where the stock pin touches the bed when Z homes), `mesh_min: 15, 10` and `mesh_max: 235, 240`. It makes `BED_MESH_CALIBRATE` scan, and turns Cartographer's touch commands off,
 - starts the `serial-link` service, which keeps `/dev/cartographer` linked to the probe's port. The printer has no `/dev/serial/by-id`, and the port's number depends on what else is plugged in. The service checks every 2 seconds for a `ttyACM` port whose USB manufacturer is `Cartographer`, and removes the link while the probe is unplugged. It never replaces a file at `/dev/cartographer` that isn't a symlink. `oc-plugin logs cartographer serial-link` shows what it did.
 
 `oc-plugin update cartographer` runs the install again when there's a new version of the plugin. To reinstall the package by hand, run `sh /usr/data/opencreator/plugins/cartographer/bin/install.sh` and restart Klipper. Klipper says the same if the package is missing.
@@ -64,8 +64,8 @@ Then `BED_MESH_CALIBRATE`, or Level + Save, scans the bed.
 
 - `BED_MESH_CALIBRATE`, print start and Level + Save all scan with the Cartographer.
 - `BED_MESH_CALIBRATE PROBE=probe` meshes with the stock probe, to compare.
-- The mesh starts at X15 and Y15. Closer to those edges the coil hangs partly off the plate and reads the bed as too low.
-- The mesh reaches X243.7 and Y240. The coil can't get to the last 10 mm at the back, because the carriage would have to go past its Y limit. The mesh's edge height is used there.
+- Scans measure 20x20 points, about 30 seconds for the whole bed. Add `PROBE_COUNT=10,10` for a quicker one. Stock probe meshes keep `[bed_mesh] probe_count`.
+- The mesh covers X15 to X235 and Y10 to Y240, with either probe. Closer to the edges the coil hangs partly off the plate and reads the bed as too low, and at the back the carriage would have to go past its Y limit. The mesh's edge height is used outside that area.
 
 ## Not supported
 
