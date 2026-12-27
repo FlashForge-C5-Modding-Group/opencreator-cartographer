@@ -11,7 +11,7 @@ It installs Cartographer's Klipper plugin ([cartographer3d-plugin](https://pypi.
 - OpenCreator CFW with Klipper on the printer (SoC mode) and a 512 MB printer.
 - The stock probe pin, fitted and working.
 - Internet on the printer while installing and updating: the package is downloaded from PyPI.
-- A Cartographer V4 on USB. It shows up as a `ttyACM` serial port.
+- A Cartographer V4 on USB. It shows up as a `ttyACM` serial port. Lite firmware is recommended: [FIRMWARE.md](FIRMWARE.md) shows how to switch to it.
 - A mount that leaves the stock pin as the lowest point of the empty carriage and lets X home. Check the clearance under the Cartographer's header pins too: if they touch the bed, the stock probe's readings jump around by tenths of a millimetre.
 
 ## Install
