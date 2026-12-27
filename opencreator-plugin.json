@@ -1,10 +1,10 @@
 {
   "id": "cartographer",
   "name": "Cartographer probe",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "Fast bed meshes with a Cartographer V4 USB eddy probe, next to the stock probe.",
   "author": "OpenCreator",
-  "klippy_extras": ["klippy/cartographer.py"],
+  "klippy_extras": ["klippy/cartographer.py", "klippy/cartographer_edges.py"],
   "klipper_config": "config/cartographer.cfg",
   "startup": [
     { "name": "serial-link", "exec": "bin/serial-link.sh", "type": "service" }

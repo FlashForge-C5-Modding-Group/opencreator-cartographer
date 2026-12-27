@@ -1,0 +1,214 @@
+# Extends a Cartographer bed mesh to the area the stock probe pin can reach.
+#
+# Near the plate's edges the coil hangs partly over air and reads the bed as too
+# low, so scans stop short of them. Outside its mesh Klipper repeats the height at
+# the mesh's edge. This continues the scan's slope there instead, and corrects it
+# with a few taps of the stock probe around the outside.
+#
+# This file may be distributed under the terms of the GNU GPLv3 license.
+import math
+
+import numpy as np
+
+# Scan meshes have their coordinates rounded to 0.01 mm
+SAME = 0.05
+
+
+def weights(grid, coords):
+    """Matrix that interpolates values on an even grid at coords, linearly.
+
+    Past the grid's ends it continues the slope of the last two values.
+    """
+    step = (grid[-1] - grid[0]) / (len(grid) - 1)
+    pos = (np.asarray(coords, dtype=float) - grid[0]) / step
+    cell = np.clip(np.floor(pos).astype(int), 0, len(grid) - 2)
+    part = pos - cell
+    matrix = np.zeros((len(pos), len(grid)))
+    rows = np.arange(len(pos))
+    matrix[rows, cell] = 1.0 - part
+    matrix[rows, cell + 1] = part
+    return matrix
+
+
+def spaced(low, high, spacing):
+    """Evenly spaced positions from low to high, at most spacing apart."""
+    return np.linspace(low, high, max(1, math.ceil((high - low) / spacing - 1e-6)) + 1)
+
+
+class Extension:
+    """A scanned mesh and the larger area it is extended to.
+
+    Only the sides where the scan reaches its limits are extended: an adaptive
+    mesh that ends before them already covers the print.
+    """
+
+    def __init__(self, params, matrix, limits, area):
+        self.z = np.asarray(matrix, dtype=float)
+        # Index 0 is X, 1 is Y. A side is (axis, 0 for its low end or 1 for high).
+        self.scan = [
+            np.linspace(params["min_" + a], params["max_" + a], params[a + "_count"]) for a in "xy"
+        ]
+        self.ends = []
+        self.sides = []
+        for axis in (0, 1):
+            scan = (self.scan[axis][0], self.scan[axis][-1])
+            ends = list(scan)
+            for end in (0, 1):
+                outward = (area[end][axis] - scan[end]) * (1 if end else -1)
+                if abs(scan[end] - limits[end][axis]) < SAME and outward > SAME:
+                    ends[end] = area[end][axis]
+                    self.sides.append((axis, end))
+            self.ends.append(ends)
+
+    def grid(self):
+        """The extended mesh's X and Y positions, about as far apart as the scan's."""
+        grid = []
+        for scan, (low, high) in zip(self.scan, self.ends):
+            step = (scan[-1] - scan[0]) / (len(scan) - 1)
+            grid.append(np.linspace(low, high, round((high - low) / step) + 1))
+        return grid
+
+    def sloped(self, xs, ys):
+        """Heights at every xs, ys from the scan and its slope at the edges."""
+        return weights(self.scan[1], ys) @ self.z @ weights(self.scan[0], xs).T
+
+    def taps(self, spacing):
+        """{side: [(x, y), ...]} along the outer edge of each extended side."""
+        taps = {}
+        for axis, end in self.sides:
+            outer = float(self.ends[axis][end])
+            line = [float(v) for v in spaced(*self.ends[1 - axis], spacing)]
+            taps[axis, end] = [(outer, v) if axis == 0 else (v, outer) for v in line]
+        return taps
+
+    def errors(self, heights):
+        """How far each tapped height, {(x, y): z}, is above the scan's slope."""
+        return {(x, y): z - float(self.sloped([x], [y])[0, 0]) for (x, y), z in heights.items()}
+
+    def build(self, taps=None, errors=None):
+        """The extended mesh's X and Y positions and its height matrix.
+
+        The correction is the full tap error at the outer edge, falling to nothing
+        at the scan's edge, and is interpolated between the taps of a side.
+        """
+        xs, ys = grid = self.grid()
+        z = self.sloped(xs, ys)
+        if not errors:
+            return xs, ys, z
+        share = {}
+        error = {}
+        for axis, end in self.sides:
+            inner = self.scan[axis][-1 if end else 0]
+            outer = self.ends[axis][end]
+            share[axis, end] = np.clip((grid[axis] - inner) / (outer - inner), 0.0, 1.0)
+            line = taps[axis, end]
+            error[axis, end] = np.interp(
+                grid[1 - axis], [p[1 - axis] for p in line], [errors[p] for p in line]
+            )
+        for axis, end in self.sides:
+            part = np.outer(error[axis, end], share[axis, end])
+            z += part if axis == 0 else part.T
+        # Both sides' corrections apply in a corner: take out what they share
+        for x_side in [s for s in self.sides if s[0] == 0]:
+            for y_side in [s for s in self.sides if s[0] == 1]:
+                corner = errors[self.ends[0][x_side[1]], self.ends[1][y_side[1]]]
+                z -= corner * np.outer(share[y_side], share[x_side])
+        return xs, ys, z
+
+
+class CartographerEdges:
+    def __init__(self, config):
+        self.printer = config.get_printer()
+        self.area = (
+            config.getfloatlist("mesh_min", count=2),
+            config.getfloatlist("mesh_max", count=2),
+        )
+        self.use_taps = config.getboolean("taps", True)
+        self.spacing = config.getfloat("tap_spacing", 125.0, minval=10.0)
+        self.max_error = config.getfloat("max_tap_error", 0.4, above=0.0)
+        mesh = config.getsection("bed_mesh")
+        self.limits = (
+            mesh.getfloatlist("mesh_min", count=2),
+            mesh.getfloatlist("mesh_max", count=2),
+        )
+        self.reference = mesh.getfloatlist("zero_reference_position", count=2)
+        self.speed = mesh.getfloat("speed", 50.0, above=0.0)
+        self.bed_mesh = self.printer.load_object(config, "bed_mesh")
+        self.printer.lookup_object("gcode").register_command(
+            "CARTOGRAPHER_EXTEND_MESH",
+            self.cmd_CARTOGRAPHER_EXTEND_MESH,
+            desc=self.cmd_CARTOGRAPHER_EXTEND_MESH_help,
+        )
+
+    cmd_CARTOGRAPHER_EXTEND_MESH_help = "Extend the scanned mesh to the bed's edges"
+
+    def cmd_CARTOGRAPHER_EXTEND_MESH(self, gcmd):
+        scan = self.bed_mesh.get_mesh()
+        if scan is None:
+            raise gcmd.error("No bed mesh to extend: run BED_MESH_CALIBRATE")
+        params = scan.get_mesh_params()
+        ext = Extension(params, scan.get_probed_matrix(), self.limits, self.area)
+        if not ext.sides:
+            return
+        taps = errors = None
+        if self.use_taps:
+            taps = ext.taps(self.spacing)
+            errors = ext.errors(self._tap(gcmd, taps))
+            (x, y), worst = max(errors.items(), key=lambda item: abs(item[1]))
+            if abs(worst) > self.max_error:
+                raise gcmd.error(
+                    "The stock probe touched %.3f mm %s where the scan's slope leads at X%.0f Y%.0f"
+                    " (max_tap_error is %.3f). Check that the build plate is on straight and that"
+                    " only the pin touches it. The mesh still ends where the scan does."
+                    % (abs(worst), "above" if worst > 0 else "below", x, y, self.max_error)
+                )
+        xs, ys, z = ext.build(taps, errors)
+        params = dict(params)
+        params.update(
+            min_x=float(xs[0]), max_x=float(xs[-1]), x_count=len(xs),
+            min_y=float(ys[0]), max_y=float(ys[-1]), y_count=len(ys),
+        )
+        name = scan.get_profile_name()
+        mesh = type(scan)(params, name)
+        mesh.build_mesh(z.tolist())
+        self.bed_mesh.set_mesh(mesh)
+        # The scan saved its profile already, unless it's an adaptive mesh
+        if name in self.bed_mesh.get_status()["profiles"]:
+            self.bed_mesh.save_profile(name)
+        message = "Mesh extended to X%.0f-%.0f Y%.0f-%.0f" % (xs[0], xs[-1], ys[0], ys[-1])
+        if errors:
+            message += ": %d edge taps, at most %.3f mm from the scan's slope" % (len(errors), abs(worst))
+        gcmd.respond_info(message)
+
+    def _tap(self, gcmd, taps):
+        """Tapped heights of all the points, {(x, y): z}, from the mesh's zero."""
+        toolchanger = self.printer.lookup_object("creator5_toolchanger", None)
+        if toolchanger is not None:
+            status = toolchanger.get_status(self.printer.get_reactor().monotonic())
+            if status["sensor_error"] or status["active_tool"] is not None:
+                # A tool's nozzle hangs below the pin
+                raise gcmd.error("Edge taps need an empty carriage: dock the tool first (AFC_UNSELECT_TOOL)")
+        # Once around the bed: front, right, back, left. Sides share their corners.
+        points = {}
+        for side, backwards in (((1, 0), False), ((0, 1), False), ((1, 1), True), ((0, 0), True)):
+            line = taps.get(side, [])
+            points.update(dict.fromkeys(reversed(line) if backwards else line))
+        probe = self.printer.lookup_object("probe")
+        # Measured from the mesh's zero, so that drift since homing cancels out
+        zero = self._tap_point(gcmd, probe, self.reference)
+        return {point: self._tap_point(gcmd, probe, point) - zero for point in points}
+
+    def _tap_point(self, gcmd, probe, point):
+        toolhead = self.printer.lookup_object("toolhead")
+        x_offset, y_offset, _ = probe.get_offsets()
+        height = self.bed_mesh.horizontal_move_z
+        lift_speed = probe.get_lift_speed()
+        toolhead.manual_move([None, None, height], lift_speed)
+        toolhead.manual_move([point[0] - x_offset, point[1] - y_offset], self.speed)
+        z = probe.run_probe(gcmd)[2]
+        toolhead.manual_move([None, None, height], lift_speed)
+        return z
+
+
+def load_config(config):
+    return CartographerEdges(config)

@@ -38,7 +38,7 @@ Installing:
 
 - first checks that Kalico supports more than one probe and Klippy's Python has numpy, and stops without changing anything if not,
 - downloads the package into the plugin's data folder (`/usr/data/opencreator/plugins/.data/cartographer/site`); Klippy's own Python is not changed,
-- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, and `[bed_mesh] zero_reference_position: 117, 126` (where the stock pin touches the bed when Z homes), `mesh_min: 14, 12` and `mesh_max: 240, 241`. It makes `BED_MESH_CALIBRATE` scan, and turns Cartographer's touch commands off,
+- adds `config/cartographer.cfg` as `plugins/cartographer.cfg`. It sets `[mcu cartographer]`, `[cartographer]`, and `[bed_mesh] zero_reference_position: 117, 126` (where the stock pin touches the bed when Z homes), `mesh_min: 10, 10` and `mesh_max: 243, 241`. It makes `BED_MESH_CALIBRATE` scan and then extend the mesh to the bed's edges, and turns Cartographer's touch commands off,
 - starts the `serial-link` service, which keeps `/dev/cartographer` linked to the probe's port. The printer has no `/dev/serial/by-id`, and the port's number depends on what else is plugged in. The service checks every 2 seconds for a `ttyACM` port whose USB manufacturer is `Cartographer`, and removes the link while the probe is unplugged. It never replaces a file at `/dev/cartographer` that isn't a symlink. `oc-plugin logs cartographer serial-link` shows what it did.
 
 `oc-plugin update cartographer` runs the install again when there's a new version of the plugin. To reinstall the package by hand, run `sh /usr/data/opencreator/plugins/cartographer/bin/install.sh` and restart Klipper. Klipper says the same if the package is missing.
@@ -80,11 +80,13 @@ Then `BED_MESH_CALIBRATE`, or Level + Save, scans the bed.
 
 - `BED_MESH_CALIBRATE`, print start and Level + Save all scan with the Cartographer.
 - `BED_MESH_CALIBRATE PROBE=probe` meshes with the stock probe, to compare.
-- Scans measure 20x20 points, about 30 seconds for the whole bed. Add `PROBE_COUNT=10,10` for a quicker one. Stock probe meshes keep `[bed_mesh] probe_count`.
-- The mesh covers X14 to X240 and Y12 to Y241, with either probe. Closer to the left, right and front edges the coil hangs partly off the plate and reads the bed as too low. The limits are where that error reaches about 0.005 mm, measured on one printer in 1 mm steps.
+- Scans measure 20x20 points at 2 mm, about 30 seconds for the whole bed. Add `PROBE_COUNT=10,10` for a quicker one. Stock probe meshes keep `[bed_mesh] probe_count`.
+- The scan covers X10 to X243 and Y10 to Y241. Closer to the left, right and front edges the coil hangs partly off the plate and reads the bed as too low. The limits are where that error reaches about 0.01 mm, measured on one printer in 1 mm steps. Stock probe meshes use the same limits.
 - Don't scan past Y241. The carriage is 15 mm behind the coil, and on the test printer it touches the idler by about Y258, before Klipper's Y260 limit stops it.
-- Outside that area Klipper repeats the height at the mesh's edge. On a bed that slopes there it can be well off: 0.17 mm in the back left corner of the test printer.
-- To see the outer strip, mesh the whole bed with the stock probe: `BED_MESH_CALIBRATE PROBE=probe PROFILE=stock_full MESH_MIN=0,0 MESH_MAX=250,250 PROBE_COUNT=11,11`.
+- After the scan the mesh is extended to X0 to X250 and Y0 to Y250, like a stock probe mesh. The scan's slope continues past its edges, and the stock pin corrects it with 9 taps: the 4 corners, the middle of each side, and one at the mesh's zero to measure the others from. Adaptive meshes are only extended where the print reaches past the scan, with as many taps as that needs.
+- The taps are set in `[cartographer_edges]`, in `cartographer-override.cfg`. `taps: False` only continues the slope. `tap_spacing: 50` makes 21 taps instead of 9, for a bed that bends a lot along its edges. If a tap is more than `max_tap_error` (0.4 mm) from where the slope leads, the mesh stops with an error: check that the plate is on straight.
+- With `MESH_MIN` or `MESH_MAX`, just that area is scanned and nothing is extended.
+- To compare, mesh the whole bed with the stock probe: `BED_MESH_CALIBRATE PROBE=probe PROFILE=stock_full MESH_MIN=0,0 MESH_MAX=250,250 PROBE_COUNT=11,11`.
 
 ## Not supported
 
@@ -102,6 +104,7 @@ The accelerometer isn't configured: its pins differ between V4 versions, and the
 ```sh
 busybox sh tests/run.sh                         # serial-link, install and uninstall scripts
 python3 tests/loader_test.py                    # klippy/cartographer.py
+python3 tests/edges_test.py                     # klippy/cartographer_edges.py, needs numpy
 PYTHON=python3.13 sh tests/pip-install.sh       # the install script, downloading from PyPI
 ```
 
