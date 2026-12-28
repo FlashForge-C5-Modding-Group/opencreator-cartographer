@@ -16,12 +16,16 @@ import numpy as np
 
 # Scan meshes have their coordinates rounded to 0.01 mm
 SAME = 0.05
+# Scan points the slope at an edge is taken from. With 2, noise in a single point is
+# carried out to the bed's edge and grows on the way.
+SLOPE_POINTS = 3
 
 
 def weights(grid, coords):
     """Matrix that interpolates values on an even grid at coords, linearly.
 
-    Past the grid's ends it continues the slope of the last two values.
+    Past the grid's ends it continues from the last value, with the slope that fits
+    the last SLOPE_POINTS values best.
     """
     step = (grid[-1] - grid[0]) / (len(grid) - 1)
     pos = (np.asarray(coords, dtype=float) - grid[0]) / step
@@ -31,7 +35,32 @@ def weights(grid, coords):
     rows = np.arange(len(pos))
     matrix[rows, cell] = 1.0 - part
     matrix[rows, cell + 1] = part
+    back = np.arange(1, min(SLOPE_POINTS, len(grid)))
+    slope = back / float(back @ back)
+    for end, inward, beyond in ((0, 1, -pos), (len(grid) - 1, -1, pos - (len(grid) - 1))):
+        out = beyond > 0.0
+        matrix[out] = 0.0
+        matrix[out, end] = 1.0 + beyond[out] * slope.sum()
+        matrix[np.ix_(out, end + inward * back)] = -np.outer(beyond[out], slope)
     return matrix
+
+
+def along(coords, line, values, corners):
+    """Tap errors at coords along a side, from its taps at line.
+
+    Linear between taps, except next to a corner of the bed: beds curl up there, so
+    the corner's error fades with the square of the distance to the next tap.
+    corners tells whether the line's low and high ends are corners.
+    """
+    result = np.interp(coords, line, values)
+    if len(line) == 2 and all(corners):
+        return result
+    for is_corner, tap, following in ((corners[0], 0, 1), (corners[1], -1, -2)):
+        if is_corner:
+            part = (coords - line[following]) / (line[tap] - line[following])
+            near = part > 0.0
+            result[near] = values[following] + (values[tap] - values[following]) * part[near] ** 2
+    return result
 
 
 def spaced(low, high, spacing):
@@ -115,7 +144,7 @@ class Extension:
         """The extended mesh's X and Y positions and its height matrix.
 
         The correction is the full tap error at the outer edge, falling to nothing
-        at the scan's edge, and is interpolated between the taps of a side.
+        at the scan's edge, and is interpolated between the taps of a side by along().
         """
         xs, ys = grid = self.grid()
         z = self.sloped(xs, ys)
@@ -128,8 +157,11 @@ class Extension:
             outer = self.ends[axis][end]
             share[axis, end] = np.clip((grid[axis] - inner) / (outer - inner), 0.0, 1.0)
             line = taps[axis, end]
-            error[axis, end] = np.interp(
-                grid[1 - axis], [p[1 - axis] for p in line], [errors[p] for p in line]
+            error[axis, end] = along(
+                grid[1 - axis],
+                [p[1 - axis] for p in line],
+                [errors[p] for p in line],
+                [(1 - axis, other) in self.sides for other in (0, 1)],
             )
         for axis, end in self.sides:
             part = np.outer(error[axis, end], share[axis, end])

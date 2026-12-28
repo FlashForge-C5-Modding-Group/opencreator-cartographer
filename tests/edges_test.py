@@ -176,7 +176,7 @@ def curled(x, y):
     past_front, past_back = max(0.0, (10.0 - y) / 10.0), max(0.0, (y - 241.0) / 9.0)
     past_y = max(past_front, past_back)
     around = 0.05 * (past_x + past_y - past_x * past_y)
-    return tilted(x, y) + around + 0.1 * past_back * (1.0 - abs(x - 125.0) / 125.0)
+    return tilted(x, y) + around + 0.1 * past_back * (1.0 - (abs(x - 125.0) / 125.0) ** 2)
 
 
 class ExtendTest(unittest.TestCase):
@@ -206,6 +206,19 @@ class ExtendTest(unittest.TestCase):
         self.assertEqual(slope_only.tap_points, [])
         self.assertGreater(slope_only.worst(), 0.14)
         self.assertLess(slope_only.worst(tilted), 1e-6)
+
+    def test_noise_in_one_point_is_not_magnified(self):
+        p = Printer(tilted, options={"taps": False})
+        p.scan()
+        p.mesh.matrix[10][18] += 0.02   # next to the right edge
+        p.command(p)
+        self.assertLess(p.worst(), 0.021)
+
+    def test_side_without_corners_is_linear_between_taps(self):
+        p = Printer(tilted, lambda x, y: tilted(x, y) + 0.001 * (x - 60.0) * max(0.0, y - 241.0) / 9.0)
+        p.scan((60.0, 150.0), (150.0, 241.0), (8, 8), "adaptive-1")
+        p.command(p)
+        self.assertLess(p.worst(), 1e-6)
 
     def test_drift_since_homing_cancels(self):
         p = Printer(tilted)
