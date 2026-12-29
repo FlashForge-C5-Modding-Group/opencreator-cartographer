@@ -2,9 +2,9 @@
 
 Lite sends fewer readings to the printer than Full and otherwise works the same. Cartographer [recommends it](https://docs.cartographer3d.com/cartographer-probe/firmware/#full-vs-lite-firmware) for printers with a small processor. On a Creator 5, Klipper used about 93% of one processor core during a scan with Full and about 52% with Lite. Scans of the same bed with both differed by 0.002 mm on average, 0.011 mm at most.
 
-To see which one you have, look for `Loaded MCU 'cartographer'` in Klipper's log. Lite says `CARTOGRAPHER v4 6.2.0 Lite`, and Full has no `Lite` at the end.
+To see which one you have, look for `Loaded MCU 'cartographer'` in Klipper's log. The version of Lite ends in `Lite`, except for 6.3.0, which doesn't say.
 
-Cartographer's own update script needs programs the printer doesn't have, so this uses the flashing tool that comes with Kalico. It was done this way on one printer, from Full 6.2.0 to Lite 6.2.0, over USB.
+Cartographer's own update script needs programs the printer doesn't have, so this uses the flashing tool that comes with Kalico. It was done this way on one printer, from Full to Lite 6.2.0, over USB. The same steps update Lite to a newer version.
 
 These steps are only for a **V4 on USB** that works now. The probe stays on its mount.
 
@@ -16,12 +16,12 @@ These steps are only for a **V4 on USB** that works now. The probe stays on its 
 
 ## 1. Get the firmware onto the printer
 
-On your computer, download `CartographerV4_6.2.0_USB_lite_8kib_offset.bin` from [Cartographer's firmware repository](https://github.com/Cartographer3D/cartographer_firmware/tree/main/firmware/v4/firmware/6.2.0). The name has to say `V4`, `USB`, `lite` and `8kib_offset`. The `Katapult_plus_...` files are for recovery only.
+On your computer, open [Cartographer's V4 firmware](https://github.com/Cartographer3D/cartographer_firmware/tree/main/firmware/v4/firmware) and the folder of their [latest release](https://github.com/Cartographer3D/cartographer_firmware/releases/latest). Download `CartographerV4_<version>_USB_lite_8kib_offset.bin`. The name has to say `V4`, `USB`, `lite` and `8kib_offset`. The `Katapult_plus_...` files are for recovery only.
 
-Copy it to the printer. In a terminal in the folder you downloaded it to, with your printer's address:
+Copy it to the printer as `cartographer.bin`. In a terminal in the folder you downloaded it to, with the file's real name and your printer's address:
 
 ```sh
-scp CartographerV4_6.2.0_USB_lite_8kib_offset.bin root@192.168.1.50:/usr/data/
+scp CartographerV4_<version>_USB_lite_8kib_offset.bin root@192.168.1.50:/usr/data/cartographer.bin
 ```
 
 The printer's own `curl` can't download from GitHub.
@@ -33,11 +33,11 @@ Connect over SSH as `root`. Use the same session for all the steps, and run the 
 ```sh
 K=/usr/data/opencreator/klipper/klipper
 PY=/usr/data/opencreator/klipper/klippy-env/bin/python
-FW=/usr/data/CartographerV4_6.2.0_USB_lite_8kib_offset.bin
+FW=/usr/data/cartographer.bin
 sha256sum $FW
 ```
 
-For Lite 6.2.0 the checksum is `45d4e6f8b520ecb5412fadb358e15974012e6b9935236bfe612af1bf63a532c4`. If yours is different, download the file again.
+Compare the checksum with the one of the file on your computer: `sha256sum` and the file's name on Linux, `shasum -a 256` on a Mac, `Get-FileHash` in Windows PowerShell. If they differ, copy the file again.
 
 OpenCreator starts Klipper again a few seconds after it stops, so pause that first:
 
@@ -90,11 +90,11 @@ With the build plate on, clean and cold, run this in the web UI's console and st
 CARTOGRAPHER_SCAN_CALIBRATE
 ```
 
-It homes and does the rest by itself. Once it says the scan model has been saved, run `SAVE_CONFIG`. Then make a new mesh with `G28` and `BED_MESH_CALIBRATE`. The firmware file can be deleted: `rm /usr/data/CartographerV4_*.bin`.
+It homes and does the rest by itself. Once it says the scan model has been saved, run `SAVE_CONFIG`. Then make a new mesh with `G28` and `BED_MESH_CALIBRATE`. The firmware file can be deleted: `rm /usr/data/cartographer.bin`.
 
 ## Going back to Full
 
-Do the same with `CartographerV4_6.2.0_USB_full_8kib_offset.bin`. Its checksum is `b0c059dc063ff0f6ae0a4bdaa284073598647c27082d0106771f1a5cf9caf383`. Then calibrate again, or put the block you copied from `printer.cfg` back in the same place and restart Klipper.
+Do the same with the `USB_full` file from the same folder. Then calibrate again. If you went back to exactly the version you had before, you can instead put the block you copied from `printer.cfg` back in the same place and restart Klipper.
 
 ## If the probe doesn't come back
 
