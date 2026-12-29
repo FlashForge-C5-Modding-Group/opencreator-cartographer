@@ -1,6 +1,9 @@
 """Tests for klippy/cartographer_edges.py: python3 tests/edges_test.py (needs numpy)."""
 import os
+import shlex
 import sys
+import tempfile
+import types
 import unittest
 
 import numpy as np
@@ -34,6 +37,16 @@ class Mesh:
         return self.name
 
 
+class Mcu:
+    """Hands out a session for each list of reading times."""
+
+    def __init__(self):
+        self.times = []
+
+    def start_session(self, start_condition=None):
+        return types.SimpleNamespace(items=[types.SimpleNamespace(time=t) for t in self.times.pop(0)])
+
+
 class Printer:
     """The parts of Klippy the module uses, over a bed whose height is bed(x, y)."""
 
@@ -45,6 +58,7 @@ class Printer:
         self.tool, self.sensor_error, self.drift, self.mesh = None, None, 0.0, None
         self.pos = [26.5, 256.0, 2.0]   # where a full scan ends: back left
         self.objects, self.tower, self.params, self.scripts = [], [], {}, []
+        self.mcu, self.during_scan = Mcu(), lambda: None
         self.horizontal_move_z = 3.0
         self.error = CommandError
         cartographer_edges.load_config(self)
@@ -84,11 +98,14 @@ class Printer:
     def register_command(self, name, func, desc):
         if name == "CARTOGRAPHER_EXTEND_MESH":
             self.command = func
+        elif name == "CARTOGRAPHER_AREA_SCAN":
+            self.area_scan = func
         else:
             self.adaptive_scan = func
 
     def run_script_from_command(self, script):
         self.scripts.append(script)
+        self.during_scan()
 
     def get_status(self, eventtime=None):
         return {"profiles": self.profiles, "active_tool": self.tool, "sensor_error": self.sensor_error,
@@ -300,7 +317,7 @@ class AdaptiveTest(unittest.TestCase):
         p.params = dict({"ADAPTIVE": "1", "PROBE_COUNT": "20,20"}, **params)
         p.adaptive_scan(p)
         (script,) = p.scripts
-        command, *words = script.split()
+        command, *words = shlex.split(script)
         self.assertEqual(command, "_OC_NATIVE_BED_MESH_CALIBRATE")
         result = dict(word.split("=") for word in words)
         self.assertEqual((result["PROBE"], result["ADAPTIVE"]), ("cartographer", "1"))
@@ -336,6 +353,80 @@ class AdaptiveTest(unittest.TestCase):
     def test_passes_on_other_parameters(self):
         result = self.scan((95, 95, 155, 155), SPEED="300", ADAPTIVE_MARGIN="10", PROBE_COUNT="10")
         self.assertEqual((result["SPEED"], result["MESH_MIN"]), ("300", "85.00,85.00"))
+
+
+class LostReadingsTest(unittest.TestCase):
+    def setUp(self):
+        log = tempfile.NamedTemporaryFile(delete=False)
+        log.write(b"4,1,1,-;dwc2: " + cartographer_edges.USB_ERROR + b"\n")   # before the scan
+        log.close()
+        self.addCleanup(os.unlink, log.name)
+        self.addCleanup(setattr, cartographer_edges, "KERNEL_LOG", cartographer_edges.KERNEL_LOG)
+        cartographer_edges.KERNEL_LOG = self.log = log.name
+
+    def scan(self, *sessions, usb_errors=0, fails=False, command="area_scan"):
+        """The messages of a scan whose sessions got readings at these times."""
+        p = Printer(tilted)
+        p.params = {"PROBE_COUNT": "20,20"}
+        p.mcu.times = [list(times) for times in sessions]
+
+        def during_scan():
+            for _ in sessions:
+                p.mcu.start_session(lambda sample: True)
+            with open(self.log, "ab") as log:
+                log.write((b"4,2,2,-;dwc2: " + cartographer_edges.USB_ERROR + b"\n") * usb_errors)
+            if fails:
+                raise CommandError("Mesh scan failed")
+
+        p.during_scan = during_scan
+        if fails:
+            with self.assertRaisesRegex(CommandError, "Mesh scan failed"):
+                getattr(p, command)(p)
+        else:
+            getattr(p, command)(p)
+        self.assertEqual(p.mcu.start_session.__func__, Mcu.start_session)
+        self.assertIn("PROBE=cartographer", p.scripts[0])
+        return [m for m in p.messages if m.startswith("Cartographer:")]
+
+    # 4 ms apart, with a little jitter
+    STEADY = [i * 0.004 + (i % 3) * 0.0002 for i in range(1000)]
+
+    def test_clean_scan_says_nothing(self):
+        self.assertEqual(self.scan(self.STEADY), [])
+
+    def test_pause_between_sessions_is_not_a_loss(self):
+        self.assertEqual(self.scan(self.STEADY, [t + 9.0 for t in self.STEADY[:30]]), [])
+
+    def test_lost_readings(self):
+        times = self.STEADY[:300] + self.STEADY[310:600] + self.STEADY[601:]
+        for command in ("area_scan", "adaptive_scan"):
+            (message,) = self.scan(times, command=command)
+            self.assertIn("about 11 of 1000 readings were lost (longest gap 44 ms).", message)
+            self.assertNotIn("USB errors", message)
+
+    def test_usb_errors_since_the_scan_started(self):
+        (message,) = self.scan(self.STEADY, usb_errors=3)
+        self.assertIn("logged 3 USB errors", message)
+        self.assertNotIn("lost", message)
+
+    def test_failed_scan_still_says_so_and_still_fails(self):
+        (message,) = self.scan(self.STEADY[:300] + self.STEADY[400:], usb_errors=2, fails=True)
+        self.assertIn("about 100 of 1000", message)
+        self.assertIn("and the printer logged 2 USB errors", message)
+
+    def test_scan_that_never_got_a_reading(self):
+        self.assertEqual(self.scan([], fails=True), [])
+
+    def test_profile_name_with_a_space(self):
+        p = Printer(tilted)
+        p.params = {"PROFILE": "my mesh"}
+        p.area_scan(p)
+        self.assertIn("PROFILE=my mesh", shlex.split(p.scripts[0]))
+
+    def test_unreadable_kernel_log(self):
+        cartographer_edges.KERNEL_LOG = self.log + ".missing"
+        with self.assertLogs(level="INFO"):
+            self.assertEqual(self.scan(self.STEADY), [])
 
 
 if __name__ == "__main__":

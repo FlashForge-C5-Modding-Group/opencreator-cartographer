@@ -6,11 +6,14 @@
 # with a few taps of the stock probe around the outside.
 #
 # It also picks the area of adaptive scans, because Cartographer's own choice
-# leaves out the prime tower and fails for prints beside the scan's limits.
+# leaves out the prime tower and fails for prints beside the scan's limits, and
+# says after a scan if readings were lost on the way from the probe.
 #
 # This file may be distributed under the terms of the GNU GPLv3 license.
 import logging
 import math
+import os
+import shlex
 
 import numpy as np
 
@@ -19,6 +22,10 @@ SAME = 0.05
 # Scan points the slope at an edge is taken from. With 2, noise in a single point is
 # carried out to the bed's edge and grows on the way.
 SLOPE_POINTS = 3
+# The kernel's log, and what the printer's USB controller writes there for each
+# transfer that failed
+KERNEL_LOG = "/dev/kmsg"
+USB_ERROR = b"ChHltd set, but reason is unknown"
 
 
 def weights(grid, coords):
@@ -88,6 +95,48 @@ def adaptive_area(points, margin, limits, count):
         high.append(round(end, 2))
         counts.append(max(3, math.ceil((end - start) / step - 1e-6) + 1))
     return low, high, counts
+
+
+def lost_readings(times):
+    """How many readings are missing between evenly spaced times, and the longest gap in s."""
+    if len(times) < 3:
+        return 0, 0.0
+    gaps = np.diff(times)
+    period = gaps[gaps < 1.5 * np.median(gaps)].mean()
+    missing = np.round(gaps / period) - 1.0
+    return int(missing.clip(0.0).sum()), float(gaps.max())
+
+
+class UsbErrors:
+    """Counts the USB errors the kernel logs from now on."""
+
+    def __init__(self):
+        try:
+            self.fd = os.open(KERNEL_LOG, os.O_RDONLY | os.O_NONBLOCK)
+        except OSError as e:
+            logging.info("cartographer_edges: can't count USB errors: %s", e)
+            self.fd = None
+            return
+        os.lseek(self.fd, 0, os.SEEK_END)
+
+    def finish(self):
+        """The number of errors, 0 if the kernel's log can't be read."""
+        if self.fd is None:
+            return 0
+        count = 0
+        try:
+            while True:
+                try:
+                    record = os.read(self.fd, 8192)
+                except BrokenPipeError:
+                    continue   # older records were overwritten: goes on with the next
+                except BlockingIOError:
+                    return count
+                if not record:
+                    return count
+                count += record.count(USB_ERROR)
+        finally:
+            os.close(self.fd)
 
 
 class Extension:
@@ -204,6 +253,61 @@ class CartographerEdges:
             self.cmd_CARTOGRAPHER_ADAPTIVE_SCAN,
             desc=self.cmd_CARTOGRAPHER_ADAPTIVE_SCAN_help,
         )
+        self.gcode.register_command(
+            "CARTOGRAPHER_AREA_SCAN",
+            self.cmd_CARTOGRAPHER_AREA_SCAN,
+            desc=self.cmd_CARTOGRAPHER_AREA_SCAN_help,
+        )
+
+    cmd_CARTOGRAPHER_AREA_SCAN_help = "Scan the full bed, or MESH_MIN to MESH_MAX"
+
+    def cmd_CARTOGRAPHER_AREA_SCAN(self, gcmd):
+        self._scan(gcmd, dict(gcmd.get_command_parameters(), PROBE="cartographer"))
+
+    def _scan(self, gcmd, params):
+        """Make the scan, then say if readings were lost, even if it failed."""
+        mcu = self.printer.lookup_object("cartographer").mcu
+        start_session = mcu.start_session
+        sessions = []
+
+        def recorded(*args, **kwargs):
+            sessions.append(start_session(*args, **kwargs))
+            return sessions[-1]
+
+        usb_errors = UsbErrors()
+        mcu.start_session = recorded
+        try:
+            self.gcode.run_script_from_command(
+                "_OC_NATIVE_BED_MESH_CALIBRATE "
+                + " ".join("%s=%s" % (name, shlex.quote(value)) for name, value in params.items())
+            )
+        finally:
+            mcu.start_session = start_session
+            self._report(gcmd, sessions, usb_errors.finish())
+
+    def _report(self, gcmd, sessions, usb_errors):
+        # Each on its own: the probe doesn't send readings between sessions
+        results = [lost_readings([sample.time for sample in s.items]) for s in sessions]
+        lost = sum(result[0] for result in results)
+        received = sum(len(s.items) for s in sessions)
+        logging.info(
+            "cartographer_edges: %d readings, %d lost, %d USB errors", received, lost, usb_errors
+        )
+        problems = []
+        if lost:
+            problems.append(
+                "about %d of %d readings were lost (longest gap %.0f ms)"
+                % (lost, received + lost, 1000.0 * max(result[1] for result in results))
+            )
+        if usb_errors:
+            problems.append(
+                "the printer logged %d USB error%s" % (usb_errors, "" if usb_errors == 1 else "s")
+            )
+        if problems:
+            gcmd.respond_info(
+                "Cartographer: during this scan, %s. Check the probe's USB plug and cable."
+                % " and ".join(problems)
+            )
 
     cmd_CARTOGRAPHER_ADAPTIVE_SCAN_help = "Scan the area of the print's objects and prime tower"
 
@@ -234,9 +338,7 @@ class CartographerEdges:
             )
         else:
             gcmd.respond_info("No object outlines: scanning the full bed")
-        self.gcode.run_script_from_command(
-            "_OC_NATIVE_BED_MESH_CALIBRATE " + " ".join("%s=%s" % item for item in params.items())
-        )
+        self._scan(gcmd, params)
 
     def _prime_tower(self):
         """Corners of the print's prime tower, found as for stock probe meshes."""

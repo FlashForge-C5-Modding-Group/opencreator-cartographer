@@ -91,6 +91,7 @@ Scans run with the stock pin 2 mm over the bed. Before the first one, check that
 - Print start meshes just the print: its objects and prime tower, plus `[bed_mesh] adaptive_margin`. It needs `Exclude objects` on in the slicer, and scans the full bed without it. Object brims aren't counted, as with the stock probe: raise `adaptive_margin` for wide ones.
 - The taps are set in `[cartographer_edges]`, in `cartographer-override.cfg`. `taps: False` only continues the slope. `tap_spacing: 50` makes 21 taps instead of 9, for a bed that bends a lot along its edges. If a tap is more than `max_tap_error` (0.4 mm) from where the slope leads, the command stops with an error and the mesh ends where the scan does: check that the plate is on straight.
 - With `MESH_MIN` or `MESH_MAX`, just that area is scanned and nothing is extended.
+- If readings were lost during a scan, or the printer logged USB errors, a message after the scan says how many. It doesn't stop anything, and a few lost readings hardly change the mesh. If it keeps coming back, check that the probe's USB plug is fully in and the cable can't pull on it. The USB errors can also come from another USB device, such as the camera.
 - To compare, mesh the whole bed with the stock probe: `BED_MESH_CALIBRATE PROBE=probe PROFILE=stock_full MESH_MIN=0,0 MESH_MAX=250,250 PROBE_COUNT=11,11`.
 
 ## Not supported
