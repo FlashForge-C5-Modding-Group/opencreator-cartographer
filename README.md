@@ -1,8 +1,8 @@
 # Cartographer bed mesh for OpenCreator
 
-An OpenCreator plugin that makes bed meshes with a Cartographer V4 eddy probe, connected by USB, on the Creator 5. The stock probe pin stays the printer's probe: it homes Z, measures the tool offsets and checks for the build plate. The Cartographer scans the bed with no tool on the carriage, and the stock pin taps a few points around the outside, where the Cartographer can't read. Together they mesh the same area as the stock probe, X0 to X250 and Y0 to Y250, in about a minute.
+An OpenCreator plugin that makes bed meshes with a Cartographer V4 eddy probe, connected by USB, on the Creator 5. The stock probe pin stays the printer's probe: it homes Z, measures the tool offsets and checks for the build plate. The Cartographer scans the bed with no tool on the carriage, and the stock pin taps a few points around the outside, where the Cartographer can't read. Together they mesh the same area as the stock probe, X0 to X250 and Y0 to Y250, in about 45 seconds.
 
-Status: work in progress, tested on one printer with a side mount and Lite firmware. Homing, scan calibration and bed meshes work there. With a cold bed, the mesh and an 11x11 stock probe mesh differed by 0.015 mm RMS inside the bed (0.032 mm at most) and 0.023 mm RMS along its edges (0.042 mm at most). Two meshes in a row were within 0.013 mm of each other. It hasn't been compared with a hot bed yet.
+Status: work in progress, tested on one printer with a side mount and Lite firmware. Homing, scan calibration and bed meshes work there. With a cold, level bed, the mesh and an 11x11 stock probe mesh differed by 0.009 mm RMS inside the bed (0.028 mm at most) and 0.017 mm RMS between the taps along its edges (0.036 mm at most). Two meshes in a row were within 0.015 mm of each other in the scanned area and 0.03 mm outside it. These figures leave out a constant height difference of a few thousandths of a millimetre. It hasn't been compared with a hot bed yet.
 
 It installs Cartographer's Klipper plugin ([cartographer3d-plugin](https://pypi.org/project/cartographer3d-plugin/) 1.11.0) for Kalico and adds its config.
 
@@ -17,9 +17,7 @@ It installs Cartographer's Klipper plugin ([cartographer3d-plugin](https://pypi.
 
 ## Install
 
-This version is on the `feat/scan-only-mesh` branch. `main` still has version 0.1, which turns the stock probe off.
-
-The repository is private, so the printer can't download it without a GitHub login. Copy this branch's files to the printer and install from there:
+The repository is private, so the printer can't download it without a GitHub login. Copy its files to the printer and install from there:
 
 ```sh
 oc-plugin install /usr/data/opencreator-cartographer
@@ -28,12 +26,12 @@ oc-plugin install /usr/data/opencreator-cartographer
 With access to the repository, this does the same:
 
 ```sh
-oc-plugin install https://github.com/wondercrash/opencreator-cartographer --ref feat/scan-only-mesh
+oc-plugin install https://github.com/wondercrash/opencreator-cartographer
 ```
 
 Klipper restarts afterwards.
 
-Coming from version 0.1, which replaced the stock probe: run `oc-plugin remove cartographer` first. That turns the stock `[probe]` back on. Then install this version.
+Coming from version 0.1, which replaced the stock probe: don't use `oc-plugin update`, which would leave the stock probe turned off. Run `oc-plugin remove cartographer` first. That turns the stock `[probe]` back on. Then install this version.
 
 Installing:
 
@@ -83,7 +81,7 @@ Scans run with the stock pin 2 mm over the bed. Before the first one, check that
 
 - `BED_MESH_CALIBRATE`, print start and Level + Save all scan with the Cartographer.
 - `BED_MESH_CALIBRATE PROBE=probe` meshes with the stock probe, to compare.
-- Scans measure 20x20 points. The whole bed takes about 30 seconds, and the taps after it about 25 more. `PROBE_COUNT=10,10` scans fewer points. Stock probe meshes keep `[bed_mesh] probe_count`.
+- Scans measure 20x20 points. The whole bed takes about 20 seconds, and the taps after it about 25 more. `PROBE_COUNT=10,10` scans fewer points. More aren't needed: on the test printer, 30x30 took 7 seconds longer and was no closer to a stock probe mesh. Stock probe meshes keep `[bed_mesh] probe_count`.
 - The scan height is `mesh_height` in `[cartographer scan]`, or `HEIGHT=3` for one mesh. From higher up the coil reads less correctly near the edges, so move the limits below inwards too.
 - The scan covers X18 to X235 and Y18 to Y240. Closer to the left, right and front edges the coil hangs partly off the plate and reads the bed as too low: on the test printer by about 0.01 mm at 12 to 14 mm from the edge, and 0.03 mm at 10 mm. The limits leave a few millimetres to spare for printers where the coil or the plate sits a little differently, so they shouldn't need tuning with the same mount. A mount that holds the coil higher needs them further in. Stock probe meshes use the same limits.
 - Don't scan past Y241. The carriage is 15 mm behind the coil, and on the test printer it touches the idler by about Y258, before Klipper's Y260 limit stops it.
