@@ -31,8 +31,6 @@ oc-plugin install https://github.com/wondercrash/opencreator-cartographer
 
 Klipper restarts afterwards.
 
-Coming from version 0.1, which replaced the stock probe: don't use `oc-plugin update`, which would leave the stock probe turned off. Run `oc-plugin remove cartographer` first. That turns the stock `[probe]` back on. Then install this version.
-
 Installing:
 
 - first checks that Kalico supports more than one probe and Klippy's Python has numpy, and stops without changing anything if not,
