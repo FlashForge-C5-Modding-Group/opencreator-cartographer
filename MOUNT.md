@@ -12,13 +12,13 @@ You need:
 
 ## Print the mount
 
-The mount has three parts: duct, frame and cradle. There's also a tube, which guides the cable through the top of the printer.
+The mount has three parts: duct, frame and cradle. There's also a cable router tube, which guides the cable through the top of the printer.
 
 1. Do a shrinkage test first, so that the print comes out the right size. I'd recommend the Califlower.
 2. Pick a high-temp filament, such as ABS or PET. **Don't use PETG**: it can soften.
 3. I'd recommend not using carbon fiber (CF) filament for the cradle, in case of interference or shorts. I'm not sure if it's actually a problem, but I've been told not to use CF myself. Glass fiber (GF) is fine.
-4. Print the [mount](url-to-mount) with the recommended slicer settings.
-   - For the tube, cut it down to about 20 mm in your slicer and print just that piece first. Check that the Cartographer end of the cable fits through it before printing the entire thing.
+4. Print the [mount](https://www.printables.com/model/1992352-cartographer-mount-for-creator-5-opencreator) with the recommended slicer settings.
+   - For the cable router tube, cut it down to about 20 mm in your slicer and print just that piece first. Check that the Cartographer end of the cable fits through it before printing the entire thing.
 
 ## Take the stock fan duct apart
 
@@ -63,7 +63,7 @@ Keep the printer unplugged.
 
    ![The opened corner, with the cable already through it](images/cable-top-corner.jpg)
 
-2. Place the tube into the corner. Insert it at an angle, so that its clip fits under the edge.
+2. Place the cable router tube into the corner. Insert it at an angle, so that its clip fits under the edge.
 3. Unscrew the camera mount.
 4. Take the left panel off. It has 3 screws on the front and 3 on the back. You don't need to take off the door. On a Pro, peel back the silicone around the 3 front screws first. There should be visible precut slits for them.
 5. From below the printer, put the Cartographer end of the cable up through the hole in the corner. Keep the doors shut, so that the cable goes the right way past the hinges.
@@ -92,6 +92,12 @@ Keep the printer unplugged.
 11. Pull the cable back from the bottom to remove the excess slack. Leave enough that you can comfortably move the carriage around the entire printer, without the cable dropping below the carriage at any point. Then tighten the zip ties.
 12. Plug the other end into the printer's USB port.
 13. Screw the camera mount and the left panel back on. Do this last, because the camera mount tightens the cable.
+
+## After mounting
+
+- The new duct changes the airflow. If you've tuned cooling for your filaments, you may want to do an overhang test and adjust it. In my experience, it cools slightly better than the stock duct.
+- I'd recommend redoing the input shaper and VFA calibrations: `CALIBRATE_INPUT_SHAPER` and `VFA_MOTORS`.
+- Tool offsets shouldn't change, since the stock probe stays where it is. If your first layer is off afterwards, or you bumped the stock probe, recalibrate them. [Check the clearance](#before-calibrating-tool-offsets) first.
 
 ## Before calibrating tool offsets
 
