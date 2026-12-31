@@ -10,8 +10,6 @@ You need:
 - Pliers (for pulling the cable up)
 - Knife (for cutting the top cover on the Pro model)
 
-Keep the stock probe: it still homes Z.
-
 ## Print the mount
 
 The mount has three parts: duct, frame and cradle. There's also a tube, which guides the cable through the top of the printer.
