@@ -4,11 +4,11 @@ You need:
 
 - Cartographer V4 and its USB cable
 - 2 M3x4x5 heat-set inserts
-- Soldering iron, for the inserts
+- Soldering iron (for the inserts)
 - Zip ties
 - 2 mm and 2.5 mm hex keys (Allen wrenches)
-- Pliers
-- Knife, for the Pro
+- Pliers (for pulling the cable up)
+- Knife (for cutting the top cover on the Pro model)
 
 Keep the stock probe: it still homes Z.
 
@@ -60,7 +60,7 @@ The mount has three parts: duct, frame and cradle. There's also a tube, which gu
 
 Keep the printer unplugged.
 
-1. Push out the corner of the top cover above the camera. On a Pro, push it up and cut around the indent (and do a better job than me at cutting it, lol). Be careful not to cut the belt underneath.
+1. Push out the corner of the top cover above the camera. On a Pro, push it up and cut around the indent (and do a better job than me at cutting it, lol).
 
    ![The opened corner, with the cable already through it](images/cable-top-corner.jpg)
 
@@ -71,7 +71,7 @@ Keep the printer unplugged.
 
    ![The cable going into the hole in the bottom corner](images/cable-bottom-hole.jpg)
 
-6. Use pliers through the holes in the metal corner to guide the cable up.
+6. Use pliers through the holes in the metal corner to guide the cable up. You could just unscrew the corner, but it's easy enough to drag the cable up with pliers in my opinion.
 
    ![The holes in the metal corner](images/cable-metal-corner.jpg)
 
