@@ -11,6 +11,7 @@
 # $PYTHON has pip installed).
 
 root=$(cd "$(dirname "$0")/.." && pwd)
+VERSION=$(cat "$root/package-version")
 PYTHON=${PYTHON:-python3}
 SH=${SH:-sh}
 T=$(mktemp -d)
@@ -44,7 +45,7 @@ check "install exits 0" [ $code = 0 ]
 version() { "$py" -c 'import sys; sys.path.insert(0, sys.argv[1]); import cartographer; print(cartographer.__version__, cartographer.__file__)' "$OC_PLUGIN_DATA/site"; }
 got=$(version)
 echo "imported: $got"
-check "package 1.11.0 imports from site" [ "${got%% *}" = 1.11.0 ]
+check "package $VERSION imports from site" [ "${got%% *}" = "$VERSION" ]
 check "typing_extensions installed alongside" [ -f "$OC_PLUGIN_DATA/site/typing_extensions.py" ]
 
 $SH "$root/bin/install.sh"
@@ -52,7 +53,7 @@ check "second run (update) exits 0" [ $? = 0 ]
 clean() { [ ! -e "$OC_PLUGIN_DATA/site.new" ] && [ ! -e "$OC_PLUGIN_DATA/site.old" ]; }
 check "second run: no leftovers" clean
 got=$(version)
-check "second run: package still imports" [ "${got%% *}" = 1.11.0 ]
+check "second run: package still imports" [ "${got%% *}" = "$VERSION" ]
 
 [ "$fails" = 0 ] && echo "all ok"
 [ "$fails" = 0 ]

@@ -7,9 +7,10 @@
 # reinstall the package: the paths then default to the printer's.
 
 PACKAGE="cartographer3d-plugin"
-VERSION="1.11.0"
 
 here=$(cd "$(dirname "$0")" && pwd)
+# klippy/cartographer.py checks the installed package against the same file
+VERSION=$(cat "$here/../package-version") || exit 1
 OC_PLUGIN_DIR=${OC_PLUGIN_DIR:-$(dirname "$here")}
 OC_PLUGIN_ID=${OC_PLUGIN_ID:-$(basename "$OC_PLUGIN_DIR")}
 OC_PLUGIN_DATA=${OC_PLUGIN_DATA:-$(dirname "$OC_PLUGIN_DIR")/.data/$OC_PLUGIN_ID}

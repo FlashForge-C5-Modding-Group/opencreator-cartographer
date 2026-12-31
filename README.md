@@ -34,7 +34,7 @@ oc-plugin disable cartographer    # turn it back on with enable
 oc-plugin remove cartographer
 ```
 
-Update with the command above, not the button in Fluidd or Mainsail: the button doesn't update Cartographer's Python package.
+Update with the command above, not the button in Fluidd or Mainsail: the button doesn't update Cartographer's Python package. If the package is out of date, Klipper shows a warning that says how to update it.
 
 ## Tests
 

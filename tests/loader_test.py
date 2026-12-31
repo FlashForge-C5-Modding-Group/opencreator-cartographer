@@ -17,7 +17,22 @@ class ConfigError(Exception):
 
 
 class FakeConfig:
+    """Also stands in for the printer and its configfile object."""
+
     error = ConfigError
+
+    def __init__(self):
+        self.warnings = []
+
+    def get_printer(self):
+        return self
+
+    def lookup_object(self, name):
+        assert name == "configfile"
+        return self
+
+    def runtime_warning(self, msg):
+        self.warnings.append(msg)
 
 
 class LoaderTest(unittest.TestCase):
@@ -27,6 +42,8 @@ class LoaderTest(unittest.TestCase):
         self.plugin = os.path.join(self.tmp, "plugins", "cartographer")
         os.makedirs(os.path.join(self.plugin, "klippy"))
         shutil.copy(LOADER, os.path.join(self.plugin, "klippy", "cartographer.py"))
+        with open(os.path.join(self.plugin, "package-version"), "w") as f:
+            f.write("1.12.0\n")
         kalico_plugins = os.path.join(self.tmp, "klipper", "klippy", "plugins")
         os.makedirs(kalico_plugins)
         self.link = os.path.join(kalico_plugins, "cartographer.py")
@@ -46,6 +63,17 @@ class LoaderTest(unittest.TestCase):
         spec.loader.exec_module(module)
         return module
 
+    def install(self, version, extra="def load_config(config):\n    return 'loaded'\n"):
+        os.makedirs(os.path.join(self.site, "cartographer"))
+        with open(os.path.join(self.site, "cartographer", "__init__.py"), "w") as f:
+            f.write("__version__ = %r\n" % version)
+        with open(os.path.join(self.site, "cartographer", "extra.py"), "w") as f:
+            f.write(extra)
+
+    def assert_says_how_to_fix(self, message):
+        for part in ("1.12.0", "1.11.0", os.path.join(self.plugin, "bin", "install.sh")):
+            self.assertIn(part, message)
+
     def test_missing_package_is_a_config_error(self):
         module = self.load()
         self.assertEqual(sys.path[0], self.site)
@@ -55,15 +83,34 @@ class LoaderTest(unittest.TestCase):
         self.assertIn(os.path.join(self.plugin, "bin", "install.sh"), str(cm.exception))
 
     def test_loads_package_from_data_site(self):
-        os.makedirs(os.path.join(self.site, "cartographer"))
-        open(os.path.join(self.site, "cartographer", "__init__.py"), "w").close()
-        with open(os.path.join(self.site, "cartographer", "extra.py"), "w") as f:
-            f.write("def load_config(config):\n    return 'loaded'\n")
+        self.install("1.12.0")
         module = self.load()
-        self.assertEqual(module.load_config(FakeConfig()), "loaded")
+        config = FakeConfig()
+        self.assertEqual(module.load_config(config), "loaded")
+        self.assertEqual(config.warnings, [])
         # loading twice doesn't add the folder twice
         self.load()
         self.assertEqual(sys.path.count(self.site), 1)
+
+    def test_other_version_loads_with_a_warning(self):
+        self.install("1.11.0")
+        config = FakeConfig()
+        self.assertEqual(self.load().load_config(config), "loaded")
+        self.assertEqual(len(config.warnings), 1)
+        self.assert_says_how_to_fix(config.warnings[0])
+
+    def test_other_version_that_fails_says_how_to_fix_it(self):
+        for extra in ("import no_such_module\n", "def load_config(config):\n    raise config.error('no_such_module')\n"):
+            with self.subTest(extra=extra):
+                self.install("1.11.0", extra)
+                with self.assertRaises(ConfigError) as cm:
+                    self.load().load_config(FakeConfig())
+                self.assert_says_how_to_fix(str(cm.exception))
+                self.assertIn("no_such_module", str(cm.exception))
+                shutil.rmtree(self.site)
+                for name in [n for n in sys.modules if n.split(".")[0] == "cartographer"]:
+                    del sys.modules[name]
+                importlib.invalidate_caches()
 
 
 if __name__ == "__main__":
