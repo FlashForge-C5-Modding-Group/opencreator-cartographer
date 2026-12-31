@@ -8,7 +8,7 @@ Use a Cartographer V4 with OpenCreator on the Creator 5. It scans the bed for me
 ## Use
 
 - Bed meshes will now use the Cartographer by default.
-- Run `CARTOGRAPHER_SCAN_CALIBRATE` and `SAVE_CONFIG` again after moving the Cartographer or the stock probe, or changing the Cartographer's firmware.
+- Run `CARTOGRAPHER_SCAN_CALIBRATE` and `SAVE_CONFIG` again after moving the Cartographer or the stock probe, or updating the Cartographer's firmware.
 
 ## Settings
 
@@ -20,7 +20,11 @@ Use a Cartographer V4 with OpenCreator on the Creator 5. It scans the bed for me
 - **A mesh stops with an error about a tap:** check that the build plate is on straight.
 - **Klipper can't find the probe:** `oc-plugin logs cartographer serial-link` shows when it was connected.
 
-Cartographer's touch commands, coil temperature calibration and accelerometer aren't supported.
+## Not supported
+
+- **Touch:** the coil sits too high to touch the bed. You don't need it, because the stock probe homes Z.
+- **Coil temperature calibration:** it needs scipy, which the printer doesn't have. Meshes on a 60°C bed matched the stock probe's without it.
+- **Accelerometer:** its pins differ between V4 versions. You don't need it, because the printer has its own.
 
 ## Update, disable or uninstall
 
