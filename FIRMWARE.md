@@ -11,11 +11,9 @@ Lite sends fewer readings to the printer than Full, so scans use less of its pro
    scp CartographerV4_<version>_USB_lite_8kib_offset.bin opencreator@<ip>:/tmp/cartographer.bin
    ```
 
-3. Connect over SSH, keep that session open, and stop Klipper:
+3. Connect over SSH and stop Klipper:
 
    ```sh
-   K=/usr/data/opencreator/klipper/klipper
-   PY=/usr/data/opencreator/klipper/klippy-env/bin/python
    kill -STOP $(pgrep -f 'scripts/+10-klipper.sh')
    kill $(pgrep -f klippy/klippy.py)
    ```
@@ -23,8 +21,8 @@ Lite sends fewer readings to the printer than Full, so scans use less of its pro
 4. Put the probe in its bootloader:
 
    ```sh
-   cd $K/scripts
-   $PY -c "import flash_usb; flash_usb.enter_bootloader('/dev/cartographer')"
+   cd /usr/data/opencreator/klipper/klipper/scripts
+   /usr/data/opencreator/klipper/klippy-env/bin/python -c "import flash_usb; flash_usb.enter_bootloader('/dev/cartographer')"
    sleep 3
    for t in /sys/class/tty/ttyACM*; do echo "/dev/${t##*/}" $(cat $t/device/../manufacturer $t/device/../product); done
    ```
@@ -33,7 +31,7 @@ Lite sends fewer readings to the printer than Full, so scans use less of its pro
 5. Flash it. `<port>` is the first part of that line, for example `/dev/ttyACM0`:
 
    ```sh
-   $PY $K/lib/canboot/flash_can.py -b 230400 -d <port> -f /tmp/cartographer.bin
+   /usr/data/opencreator/klipper/klippy-env/bin/python /usr/data/opencreator/klipper/klipper/lib/canboot/flash_can.py -b 230400 -d <port> -f /tmp/cartographer.bin
    ```
 
    It must end with `CAN Flash Success`. If it doesn't, run it again.
