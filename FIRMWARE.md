@@ -36,7 +36,7 @@ Lite sends fewer readings to the printer than Full, so scans use less of its pro
 
    It must end with `CAN Flash Success`. If it doesn't, run it again.
 6. Turn the printer off and on.
-7. With the build plate on, recalibrate with `CARTOGRAPHER_SCAN_CALIBRATE`, then run `SAVE_CONFIG`.
+7. With the build plate on, recalibrate with `CARTOGRAPHER_SCAN_CALIBRATE`, then run `SAVE_CONFIG`. It's automatic, even though it says it's manual: don't move Z or press Accept.
 
 To go back to Full, do the same with the `USB_full` file.
 
