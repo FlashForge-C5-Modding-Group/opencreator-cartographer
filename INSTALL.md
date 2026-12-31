@@ -2,7 +2,7 @@
 
 You need a Cartographer V4 (USB, Standard connector) and OpenCreator with Klipper running on the printer itself.
 
-1. [Mount the Cartographer](MOUNT.md) and plug it into the printer.
+1. [Mount the Cartographer](MOUNT.md).
 2. Connect the printer to the internet, then run over SSH:
 
    ```sh

@@ -1,11 +1,98 @@
 # Mount
 
-Keep the stock probe: it still homes Z. Start with the printer off and no tool on the carriage.
+You need:
 
-1. Tie the cable to the mount near the plug, with a little slack. A loose plug loses readings.
-2. Check that everything except the stock probe's pin, header pins and cable included, is at least 1.9 mm above the pin's tip. **Anything lower can hit the bed during tool offset calibration.**
-3. Move the carriage by hand to both ends of X. Nothing may touch.
-4. After [installing](INSTALL.md), pick up each tool once, with a hand on the power switch. Nothing may rub.
+- Cartographer V4 and its USB cable
+- 2 M3x4x5 heat-set inserts
+- Soldering iron, for the inserts
+- Zip ties
+- 2 mm and 2.5 mm hex keys (Allen wrenches)
+- Pliers
+- Knife, for the Pro
+
+Keep the stock probe: it still homes Z.
+
+## Print the mount
+
+The mount has three parts: duct, frame and cradle. There's also a tube, which guides the cable through the top of the printer.
+
+1. Do a shrinkage test first, so that the print comes out the right size. I'd recommend the Califlower.
+2. Pick a high-temp filament, such as ABS or PET. **Don't use PETG**: it can soften.
+3. I'd recommend not using carbon fiber (CF) filament for the cradle, in case of interference or shorts. I'm not sure if it's actually a problem, but I've been told not to use CF myself. Glass fiber (GF) is fine.
+4. Print the [mount](url-to-mount) with the recommended slicer settings.
+
+## Take the stock fan duct apart
+
+1. Turn the printer off and unplug it.
+2. Remove the two screws on the bottom of the fan duct.
+3. Carefully pull the duct off the clips at the front. You don't need to unplug the fan.
+4. Separate the two halves of the duct. Glue strips hold them together at the front, so it takes a little force. It's easier to lift the back first.
+5. Unscrew the fan from the bottom half.
+6. Slide the fan through the top half to free it. Angle the fan towards the small groove by the screw hole.
+
+![The fan, the bottom half and the top half of the stock fan duct](images/fan-duct-parts.jpg)
+
+## Fit the Cartographer
+
+1. Press the two heat-set inserts into the duct with a soldering iron.
+
+   ![Where the two heat-set inserts go in the duct](images/heat-set-inserts.png)
+
+2. Place the cradle on the bottom of the Cartographer and line it up with the inserts. An alignment pin goes through the Cartographer's right hole.
+
+   ![The Cartographer and its orange cradle lined up with the inserts, seen from below](images/cradle-from-below.png)
+
+3. Screw it on with the screws that came with the Cartographer. Tighten both equally, so that it sits level.
+
+   ![The Cartographer and its cradle screwed to the duct](images/cartographer-on-duct.png)
+
+## Fit the frame and duct
+
+1. Place the frame up into the carriage and push it forward until it clicks on. If you left the fan plugged in, use the groove in the frame to get it past the fan. If it doesn't click on, you may need to scale the frame up or down slightly and print it again.
+2. Set the fan into the duct. It should just sit in there. Then screw it in with its original screw.
+
+   ![The fan sitting in the duct](images/fan-in-duct.png)
+
+3. Connect the duct to the frame, using the alignment pin and the slots at the front.
+4. Put the two original screws back in the bottom of the duct.
+
+## Route the cable
+
+Keep the printer unplugged.
+
+1. Push out the corner of the top cover above the camera. On a Pro, push it up and cut around the indent (and do a better job than me at cutting it, lol). Be careful not to cut the belt underneath.
+
+   ![The opened corner, with the cable already through it](images/cable-top-corner.jpg)
+
+2. Place the tube into the corner. Insert it at an angle, so that its clip fits under the edge.
+3. Unscrew the camera mount.
+4. Take the left panel off. It has 3 screws on the front and 3 on the back. You don't need to take off the door. On a Pro, peel back the silicone around the 3 front screws first. There should be visible precut slits for them.
+5. From below the printer, put the Cartographer end of the cable up through the hole in the corner. Keep the doors shut, so that the cable goes the right way past the hinges.
+
+   ![The cable going into the hole in the bottom corner](images/cable-bottom-hole.jpg)
+
+6. Use pliers through the holes in the metal corner to guide the cable up.
+
+   ![The holes in the metal corner](images/cable-metal-corner.jpg)
+
+7. Pull the cable all the way up, leaving a tiny bit of slack at the bottom.
+8. Put the cable behind the belts and up through the tube.
+
+   ![The cable behind the belts, with the camera mount unscrewed](images/cable-behind-belts.jpg)
+
+   ![The cable coming out of the tube](images/cable-tube.jpg)
+
+9. Move the carriage by hand to the point furthest from the tube.
+
+   ![The carriage at its furthest point from the tube](images/cable-furthest-point.jpg)
+
+10. Plug the cable into the Cartographer and zip tie it to the two slots in the duct. Leave a little slack near the plug, and leave the zip ties a little loose for the next step.
+
+    ![The cable zip tied to the duct](images/cable-zip-ties.jpg)
+
+11. Pull the cable back from the bottom to remove the excess slack. Leave enough that you can comfortably move the carriage around the entire printer, without the cable dropping below the carriage at any point. Then tighten the zip ties.
+12. Plug the other end into the printer's USB port.
+13. Screw the camera mount and the left panel back on. Do this last, because the camera mount tightens the cable.
 
 ## Before calibrating tool offsets
 
@@ -25,10 +112,10 @@ The mount should have enough clearance, but if your Cartographer's solder pins a
 
 The plugin's defaults are for this mount, so you can skip this. To measure your own, with the plugin installed and the bed cold:
 
-1. Run `G28`, then `T0`. Move the nozzle to the middle of the bed, stick a piece of tape under it and make a small dot right below the tip.
+1. Home all axes and pick up T0. Move the nozzle to the middle of the bed, stick a piece of tape under it and make a small dot right below the tip.
 2. Run `GET_POSITION` and note X and Y from the `toolhead:` line: X1, Y1.
-3. Raise the nozzle with `G1 Z20 F600`, then run `G28` to dock T0.
-4. Bring the empty carriage down to about Z3 and jog until the centre of the coil is over the dot. Look from the front and from the side.
+3. Raise Z to 20, then home all axes again to dock T0.
+4. Lower Z to about 3 and move the empty carriage until the centre of the coil is over the dot. Look from the front and from the side.
 5. Run `GET_POSITION` again: X2, Y2. Take the tape off.
 6. Put the results in `cartographer-override.cfg` next to `printer.cfg`:
 
