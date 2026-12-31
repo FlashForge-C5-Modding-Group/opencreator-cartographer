@@ -20,6 +20,7 @@ The mount has three parts: duct, frame and cradle. There's also a tube, which gu
 2. Pick a high-temp filament, such as ABS or PET. **Don't use PETG**: it can soften.
 3. I'd recommend not using carbon fiber (CF) filament for the cradle, in case of interference or shorts. I'm not sure if it's actually a problem, but I've been told not to use CF myself. Glass fiber (GF) is fine.
 4. Print the [mount](url-to-mount) with the recommended slicer settings.
+   - For the tube, cut it down to about 20 mm in your slicer and print just that piece first. Check that the Cartographer end of the cable fits through it before printing the entire thing.
 
 ## Take the stock fan duct apart
 
