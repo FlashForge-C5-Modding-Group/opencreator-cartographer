@@ -44,3 +44,7 @@ python3 tests/loader_test.py                    # klippy/cartographer.py
 python3 tests/edges_test.py                     # klippy/cartographer_edges.py, needs numpy
 PYTHON=python3.13 sh tests/pip-install.sh       # the install script, downloading from PyPI
 ```
+
+## License
+
+[GPL-3.0](LICENSE), for the plugin. The mount has its own license, on its model page.
