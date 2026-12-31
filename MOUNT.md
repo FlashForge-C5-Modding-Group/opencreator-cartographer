@@ -93,6 +93,10 @@ Keep the printer unplugged.
 12. Plug the other end into the printer's USB port.
 13. Screw the camera mount and the left panel back on. Do this last, because the camera mount tightens the cable.
 
+It should look like this when you're done:
+
+![The finished mount, with the cable going through the tube to the Cartographer](images/mount-finished.jpg)
+
 ## After mounting
 
 - The new duct changes the airflow. If you've tuned cooling for your filaments, you may want to do an overhang test and adjust it. In my experience, it cools slightly better than the stock duct.
