@@ -10,6 +10,9 @@ You need:
 - Pliers (for pulling the cable up)
 - Knife (for cutting the top cover on the Pro model)
 
+> [!WARNING]
+> From eyeballing, it seems like the mount should clear a fan deflector. However, it has not been tested, so please check before running homing or any movement.
+
 ## Print the mount
 
 The mount has three parts: duct, frame and cradle. There's also a cable router tube, which guides the cable through the top of the printer.
@@ -35,15 +38,12 @@ The mount has three parts: duct, frame and cradle. There's also a cable router t
 
 1. Press the two heat-set inserts into the duct with a soldering iron.
 
-   ![Where the two heat-set inserts go in the duct](images/heat-set-inserts.png)
+   ![The duct, with red arrows pointing to the two holes for the heat-set inserts](images/heat-set-inserts.jpg)
 
 2. Place the cradle on the bottom of the Cartographer and line it up with the inserts. An alignment pin goes through the Cartographer's right hole.
-
-   ![The Cartographer and its orange cradle lined up with the inserts, seen from below](images/cradle-from-below.png)
-
 3. Screw it on with the screws that came with the Cartographer. Tighten both equally, so that it sits level.
 
-   ![The Cartographer and its cradle screwed to the duct](images/cartographer-on-duct.png)
+   ![The Cartographer and its cradle screwed to the duct, seen from below](images/cartographer-on-duct.jpg)
 
 ## Fit the frame and duct
 
