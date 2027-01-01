@@ -99,7 +99,6 @@ It should look like this when you're done:
 
 ## After mounting
 
-- The new duct changes the airflow. If you've tuned cooling for your filaments, you may want to do an overhang test and adjust it. In my experience, it cools slightly better than the stock duct.
 - I'd recommend redoing the input shaper and VFA calibrations: `CALIBRATE_INPUT_SHAPER` and `VFA_MOTORS`.
 - Tool offsets shouldn't change, since the stock probe stays where it is. If your first layer is off afterwards, or you bumped the stock probe, recalibrate them. [Check the clearance](#before-calibrating-tool-offsets) first.
 
