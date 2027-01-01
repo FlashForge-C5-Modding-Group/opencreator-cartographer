@@ -1,6 +1,10 @@
 # Cartographer bed mesh for OpenCreator
 
-Use a Cartographer V4 with OpenCreator on the Creator 5. It scans the bed for meshes, and the stock probe taps the edges, where the Cartographer can't read. The stock probe still homes Z and measures the tool offsets.
+Use a Cartographer V4 with OpenCreator on the Creator 5, for fast bed meshes.
+
+> [!NOTE]
+> - This is scan-only: it uses the stock probe for the tool offsets.
+> - By default, the stock probe taps around the edges to fill the entire mesh, because the Cartographer can't read there. You can [disable this in the config](#settings) if you want.
 
 1. [Mount the Cartographer](MOUNT.md)
 2. [Install the plugin](INSTALL.md)
@@ -13,6 +17,15 @@ Use a Cartographer V4 with OpenCreator on the Creator 5. It scans the bed for me
 ## Settings
 
 `plugins/cartographer.cfg` lists every setting and what it does. Updates replace that file, so put your changes in `cartographer-override.cfg` next to `printer.cfg`, then restart Klipper.
+
+For example, to turn off the edge taps:
+
+```ini
+[cartographer_edges]
+taps: False
+```
+
+The mesh still covers the entire bed, but its edges are estimated from the scan.
 
 ## Problems
 
