@@ -2,12 +2,11 @@
 
 Use a Cartographer V4 with OpenCreator on the Creator 5, for fast bed meshes.
 
-> [!NOTE]
-> - This is scan-only: it uses the stock probe for the tool offsets.
-> - By default, the stock probe taps around the edges to fill the entire mesh, because the Cartographer can't read there. You can [disable this in the config](#settings) if you want.
-
 1. [Mount the Cartographer](MOUNT.md)
 2. [Install the plugin](INSTALL.md)
+
+> [!NOTE]
+> By default, the stock probe taps around the edges to fill the entire mesh, because the Cartographer can't read there. You can [disable this in the config](#settings) if you want.
 
 ## Use
 
@@ -35,7 +34,7 @@ The mesh still covers the entire bed, but its edges are estimated from the scan.
 
 ## Not supported
 
-- **Touch:** the coil sits too high to touch the bed. You don't need it, because the stock probe homes Z.
+- **Touch:** the Cartographer sits too high for it, so that it can clear the bed during tool offset calibration. The stock probe is used instead.
 - **Coil temperature calibration:** it needs scipy, which the printer doesn't have. Meshes on a 60°C bed matched the stock probe's without it.
 - **Accelerometer:** its pins differ between V4 versions. You don't need it, because the printer has its own.
 
