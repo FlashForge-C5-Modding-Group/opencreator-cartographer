@@ -20,7 +20,7 @@ The mount has three parts: duct, frame and cradle. There's also a cable router t
 1. Do a shrinkage test first, so that the print comes out the right size. I'd recommend the Califlower.
 2. Pick a high-temp filament, such as ABS or PET. **Don't use PETG**: it can soften.
 3. I'd recommend not using carbon fiber (CF) filament for the cradle, in case of interference or shorts. I'm not sure if it's actually a problem, but I've been told not to use CF myself. Glass fiber (GF) is fine.
-4. Print the [mount](https://www.printables.com/model/1992352-cartographer-mount-for-creator-5-opencreator) with the recommended slicer settings.
+4. Print the [mount](https://www.printables.com/model/1992352-cartographer-mount-for-creator-5) with the recommended slicer settings.
    - For the cable router tube, cut it down to about 20 mm in your slicer and print just that piece first. Check that the Cartographer end of the cable fits through it before printing the entire thing.
 
 ## Take the stock fan duct apart
