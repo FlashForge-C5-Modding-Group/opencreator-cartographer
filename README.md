@@ -30,7 +30,7 @@ The mesh still covers the entire bed, but its edges are estimated from the scan.
 
 - **Lost readings or USB errors after a scan:** a few are harmless. If it keeps happening, check that the probe's plug is fully in and the cable doesn't pull on it.
 - **A mesh stops with an error about a tap:** check that the build plate is on straight.
-- **Klipper can't find the probe:** `oc-plugin logs cartographer serial-link` shows when it was connected.
+- **The probe isn't connected:** Klipper still starts, prints carry on, and it reconnects by itself once the probe is back. Until then, bed meshes use the stock probe, which is slower, and don't extend to the bed's edges. If the probe disconnects during a scan, that mesh stops with an error. `oc-plugin logs cartographer serial-link` shows when it was connected.
 
 ## Not supported
 
