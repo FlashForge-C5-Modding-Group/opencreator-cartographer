@@ -7,8 +7,8 @@ You need:
 - Soldering iron (for the inserts)
 - Zip ties
 - 2 mm and 2.5 mm hex keys (Allen wrenches)
-- Pliers (for pulling the cable up)
-- Knife (for cutting the top cover on the Pro model)
+- Pliers or tweezers (for pulling the cable up)
+- Knife (needed for the Pro model, to cut the top cover)
 
 > [!WARNING]
 > From eyeballing, it seems like the mount should clear a fan deflector. However, it has not been tested, so please check before running homing or any movement.
@@ -19,7 +19,7 @@ The mount has three parts: duct, frame and cradle. There's also a cable router t
 
 1. Do a shrinkage test first, so that the print comes out the right size. I'd recommend the Califlower.
 2. Pick a high-temp filament, such as ABS or PET. **Don't use PETG**: it can soften.
-3. I'd recommend not using carbon fiber (CF) filament for the cradle, in case of interference or shorts. I'm not sure if it's actually a problem, but I've been told not to use CF myself. Glass fiber (GF) is fine.
+3. I've been told carbon fiber (CF) filament could cause issues with the coil, but I'm not certain on that myself. I used glass fiber (GF) filament (PET-GF) so I didn't have to worry.
 4. Print the [mount](https://www.printables.com/model/1992352-cartographer-mount-for-creator-5) with the recommended slicer settings.
    - For the cable router tube, cut it down to about 20 mm in your slicer and print just that piece first. Check that the Cartographer end of the cable fits through it before printing the entire thing.
 
@@ -70,7 +70,7 @@ Keep the printer unplugged.
 
    ![The cable going into the hole in the bottom corner](images/cable-bottom-hole.jpg)
 
-6. Use pliers through the holes in the metal corner to guide the cable up. You could just unscrew the corner, but it's easy enough to drag the cable up with pliers in my opinion.
+6. Use pliers or tweezers through the holes in the metal corner to guide the cable up. You could just unscrew the corner, but it's easy enough to drag the cable up with them in my opinion.
 
    ![The holes in the metal corner](images/cable-metal-corner.jpg)
 
